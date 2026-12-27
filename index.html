@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>阿伯源味｜RY Tools 開店</title>
+<meta name="description" content="阿伯用開源的 WordPress 與 RY Tools，開一間台南特產小店給你逛。原始碼的源，分享的味。">
+<!-- 圖示原稿：assets/favicon.svg，阿伯的瞇瞇眼就是程式碼的 < > -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23b5402f%22/%3E%3Ccircle cx=%228%22 cy=%2233%22 r=%228%22 fill=%22%23fff%22/%3E%3Ccircle cx=%2256%22 cy=%2233%22 r=%228%22 fill=%22%23fff%22/%3E%3Cellipse cx=%2232%22 cy=%2234%22 rx=%2223%22 ry=%2225%22 fill=%22%23ffdcb0%22/%3E%3Cpath d=%22M24 25l-9 8 9 8M40 25l9 8-9 8%22 fill=%22none%22 stroke=%22%233b2c22%22 stroke-width=%225.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M23 46q9 9 18 0%22 fill=%22none%22 stroke=%22%233b2c22%22 stroke-width=%225%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
+<link rel="canonical" href="https://wpok.tonny.tw/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:site_name" content="阿伯源味">
+<meta property="og:url" content="https://wpok.tonny.tw/">
+<meta property="og:title" content="WP 沒事。阿伯還在，店也還開著">
+<meta property="og:description" content="點一下，就在瀏覽器裡開一間台南特產店，還能真的下單試試。原始碼的源，分享的味。">
+<meta property="og:image" content="https://wpok.tonny.tw/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="WP 沒事。阿伯還在，店也還開著。旁邊是九樣台南特產插畫">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://playground.wordpress.net" crossorigin>
+<style>
+:root{color-scheme:light;--ink:#3b2c22;--red:#b5402f;--paper:#fdf8ef}
+*{box-sizing:border-box}
+body{font:17px/1.7 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;margin:0;color:var(--ink);background:var(--paper)}
+main{max-width:46rem;margin:0 auto;padding:2.5rem 1rem}
+h1{font-size:1.8rem;line-height:1.3;margin:0 0 .5rem}
+button{font:inherit;cursor:pointer}
+.go{display:block;width:100%;text-align:left;padding:1rem 1.2rem;margin:.75rem 0;border:2px solid var(--red);border-radius:.7rem;background:#fff;color:var(--ink);font-weight:700}
+.go:first-of-type{background:var(--red);color:#fff}
+.go small{display:block;font-weight:400}
+:focus-visible{outline:3px solid #2b6cb0;outline-offset:2px}
+.art{display:grid;grid-template-columns:repeat(8,1fr);gap:.4rem;margin:1.5rem 0}
+.art img{width:100%;height:auto;aspect-ratio:1;border-radius:.5rem;display:block}
+#state{margin:0}
+.alive{margin:2.5rem 0;text-align:center;line-height:1.6;text-wrap:balance}
+.alive strong{display:block;font-size:1.35rem;color:var(--red)}
+.alive span{color:#6b574a}
+/* 背景啟動時商店必須維持正常尺寸，因此用透明而不是隱藏 */
+#stage{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--paper);opacity:0;pointer-events:none;z-index:-1}
+#stage.on{opacity:1;pointer-events:auto;z-index:1}
+#bar{display:flex;gap:.5rem;align-items:center;padding:.4rem .7rem;background:var(--ink);color:#fff;flex-wrap:wrap}
+#bar b{margin-right:auto}
+#bar button{border:1px solid #ffffff80;border-radius:.4rem;background:none;color:#fff;padding:.15rem .7rem}
+#bar button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#view{position:relative;flex:1}
+#wp{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#wait{position:absolute;inset:0;background:var(--paper);display:grid;place-content:center;justify-items:center;text-align:center;padding:1rem}
+#wait .art{grid-template-columns:repeat(4,4.5rem)}
+#wait progress{width:16rem;accent-color:var(--red)}
+[hidden]{display:none!important}
+@media(max-width:34rem){.art{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<main id="home">
+<h1>台南好味道，開一間給你逛</h1>
+<p>點一下，就在你的瀏覽器裡開一間賣台南特產的正體中文 WooCommerce 商店，不用安裝，也不用註冊。</p>
+<button class="go" data-view="shop">逛商店並下單<small>用貨到付款完成一張訂單</small></button>
+<button class="go" data-view="admin">看店家後台<small>RY Tools 設定；剛才下的訂單也看得到</small></button>
+<p id="state" role="status"></p>
+<div class="art" id="art"></div>
+<p class="alive"><strong>WP 沒事。</strong><span>不同世代的人，還會因為它在小聚認識、互相幫忙。</span></p>
+<h2>使用前請知道</h2>
+<ul>
+<li>這是暫存網站，重新整理或關閉分頁後資料就會消失。</li>
+<li>商品皆為虛構。請勿輸入真實個人資料、信用卡或金流金鑰。</li>
+<li>無法驗證真實付款與金流通知。</li>
+<li>首次使用約下載 55 MB。用手機或行動網路時，按下按鈕才會開始下載。</li>
+</ul>
+<h2>為什麼選 RY Tools</h2>
+<ul>
+<li><strong>專注台灣</strong>：一個外掛支援綠界、藍新、速買配與統一金流（PAYUNi），前三家也有物流模組。</li>
+<li><strong>懂台灣人的填寫習慣</strong>：內建「姓在前」「郵遞區號與縣市在前」「隱藏國家欄」，打開就能用。</li>
+<li><strong>有人用，也持續維護</strong>：WordPress.org 顯示 4,000+ 安裝，2026-12-02 更新。</li>
+<li><strong>跟得上新版</strong>：實測可搭配 WordPress 7.2、PHP 8.5、WooCommerce 11.4.1，貨到付款下單正常。</li>
+</ul>
+<p>也要老實說：我在 2026.12.2 版的程式裡沒找到對 WooCommerce 區塊結帳的支援，所以這裡用傳統結帳頁；真實刷卡與超商取貨我還沒測過。</p>
+<p><small>資料來源：<a href="https://tw.wordpress.org/plugins/ry-woocommerce-tools/">WordPress.org 外掛頁</a>、外掛原始碼與本站實測，2026-12-27 查詢。</small></p>
+<p>阿伯我逛過很多外掛，最後停在 <strong>RY Tools</strong>。<br>不是人情，是真的好用。</p>
+<p>跟外掛作者是在 WP 小聚認識的。<br>哪一場？忘了，<strong>小聚宇宙</strong>太多重。<br>— Tonny</p>
+</main>
+<div id="stage" inert>
+<div id="bar"><b>府城選物 示範商店</b>
+<button data-view="shop">逛商店</button><button data-view="orders">看訂單</button><button data-view="admin">RY Tools 設定</button><button id="back">回說明</button></div>
+<div id="view"><iframe id="wp" title="示範商店"></iframe>
+<div id="wait"><p id="msg">正在準備你的商店…</p><progress id="prog" max="100" value="0" aria-label="載入進度"></progress><div class="art"></div></div></div>
+</div>
+<script type="module">
+const $ = s => document.querySelector(s);
+const PLAYGROUND = 'https://playground.wordpress.net';
+const VIEWS = {
+  shop: '/',
+  orders: '/wp-admin/admin.php?page=wc-orders',
+  admin: '/wp-admin/admin.php?page=wc-settings&tab=rytools',
+};
+const ART = ['CAKE-01','CAKE-02','SNACK-01','SNACK-02','FRUIT-01','FRUIT-02','FRUIT-03','FARM-01','FARM-02','NOODLE-01','FISH-01','OIL-01','SALT-01','COFFEE-01','BAG-01','BAG-02'];
+const pics = n => ART.slice(0, n).map(a => `<img src="assets/products/TN-${a}.webp" alt="" width="600" height="600">`).join('');
+$('#art').innerHTML = pics(16);
+$('#wait .art').innerHTML = pics(8);
+
+let boot, client, view = 'shop', shown = '/';
+
+async function start() {
+  $('#state').textContent = '商店正在背景準備中，你可以先看說明。';
+  const [{ startPlaygroundWeb }, manifest] = await Promise.all([
+    import(PLAYGROUND + '/client/index.js'),
+    fetch('dist/manifest.json').then(r => { if (!r.ok) throw Error('manifest ' + r.status); return r.json(); }),
+  ]);
+  client = await startPlaygroundWeb({
+    iframe: $('#wp'),
+    remoteUrl: PLAYGROUND + '/remote.html',
+    blueprint: {
+      landingPage: '/',
+      preferredVersions: { php: '8.5', wp: '7.2' },
+      features: { networking: true },
+      login: true,
+      steps: [{ step: 'importWordPressFiles', wordPressFilesZip: { resource: 'url', url: new URL('dist/' + manifest.zip, location.href).href } }],
+    },
+  });
+  await client.isReady();
+  performance.mark('shop-ready');
+  document.documentElement.dataset.ready = '1';
+  $('#state').textContent = '商店準備好了，按下就能逛。';
+  $('#wait').hidden = true;
+}
+
+function prepare() {
+  if (!boot) {
+    const t0 = Date.now();
+    const timer = setInterval(() => { $('#prog').value = 95 * (1 - Math.exp((t0 - Date.now()) / 7000)); }, 200);
+    boot = start().catch(error => {
+      console.error(error);
+      boot = undefined;
+      $('#msg').textContent = $('#state').textContent = '商店沒有開成功，請檢查網路後再按一次。';
+      throw error;
+    }).finally(() => clearInterval(timer));
+    boot.catch(() => {});
+  }
+  return boot;
+}
+
+// again：在上方工具列重按時，一律回到該頁
+async function show(next, again = false) {
+  view = next;
+  $('#stage').classList.add('on');
+  $('#stage').inert = false;
+  $('#home').inert = true;
+  for (const b of document.querySelectorAll('#bar [data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
+  if (!client) $('#msg').textContent = '正在準備你的商店…';
+  try { await prepare(); } catch { return; }
+  if (view === next && (again || shown !== VIEWS[next])) { shown = VIEWS[next]; await client.goTo(shown); }
+}
+
+for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => show(b.dataset.view, Boolean(client && b.closest('#bar'))));
+$('#back').addEventListener('click', () => { $('#stage').classList.remove('on'); $('#stage').inert = true; $('#home').inert = false; });
+
+// 滑鼠移到按鈕上代表想逛，先開始準備；觸控裝置則等按下
+for (const b of document.querySelectorAll('.go')) b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !navigator.connection?.saveData) prepare(); });
+// 頁面一開就準備：只限確定是 Wi-Fi 或有線網路的桌機。?prestart=1 供測試
+const net = navigator.connection;
+const desktop = matchMedia('(hover: hover) and (pointer: fine)').matches;
+if (new URLSearchParams(location.search).has('prestart') || (desktop && net && !net.saveData && ['wifi', 'ethernet'].includes(net.type))) prepare();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "wpok",
+  "compatibility_date": "2026-12-01",
+  // 純靜態檔案，沒有伺服器程式
+  "assets": { "directory": "./.site" },
+  "routes": [{ "pattern": "wpok.tonny.tw", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}
