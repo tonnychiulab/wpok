@@ -1,8 +1,26 @@
-# WP 沒事（wpok.tonny.tw）
+# WP 沒事
 
-點一下，就在瀏覽器裡開一間賣台南特產的正體中文 WooCommerce 商店，用 [RY Tools](https://tw.wordpress.org/plugins/ry-woocommerce-tools/) 示範台灣電商。底層是官方的 [WordPress Playground](https://developer.wordpress.org/playground/)。
+[![測試](https://github.com/tonnychiulab/wpok/actions/workflows/test.yml/badge.svg)](https://github.com/tonnychiulab/wpok/actions/workflows/test.yml)
+[![版本](https://img.shields.io/github/v/release/tonnychiulab/wpok?label=%E7%89%88%E6%9C%AC)](https://github.com/tonnychiulab/wpok/releases)
+[![授權](https://img.shields.io/badge/%E6%8E%88%E6%AC%8A-GPL--2.0--or--later-blue)](LICENSE)
 
-目前版本 v1.0.0。這是實驗性的示範專案，不是可直接拿去營業的商店。
+**點一下，就在瀏覽器裡開一間台南特產店。免安裝、免註冊。**
+
+### 👉 [wpok.tonny.tw](https://wpok.tonny.tw)
+
+[![首頁：兩個按鈕，逛商店並下單、看店家後台，下面是十八樣台南特產插畫](docs/images/home.png)](https://wpok.tonny.tw)
+
+先當客人下單，再換你當老闆，到後台看剛才那張訂單。
+
+這是一間完整的正體中文 WooCommerce 商店，用 [RY Tools](https://tw.wordpress.org/plugins/ry-woocommerce-tools/) 示範台灣電商。整間店都跑在你的瀏覽器裡，靠的是官方的 [WordPress Playground](https://developer.wordpress.org/playground/)。
+
+| 逛商店 | 下單完成 |
+|---|---|
+| ![商店頁：海鹽、帆布書包、虱目魚鬆等商品](docs/images/shop.png) | ![已收到訂單，貨到付款，總計 1,630 元](docs/images/order.png) |
+| **店家後台看訂單** | **RY Tools 設定** |
+| ![WooCommerce 訂單列表，剛才的訂單處理中](docs/images/admin.png) | ![RY Tools 設定頁：綠界、藍新、統一、速買配](docs/images/rytools.png) |
+
+商品、訂單與個人資料全部虛構。這是實驗性的示範專案，不是可直接拿去營業的商店。
 
 ## 內容
 
@@ -54,7 +72,7 @@ bash scripts/deploy.sh --dry-run   # 先關掉 serve.py；只檢查不上傳
 - 執行時使用官方 Playground 的線上版本，沒有鎖定版本；官方改版可能影響本站。
 - 打包時核對了兩個外掛的指紋；WordPress 本體、翻譯檔與打包工具的相依套件只靠 HTTPS，沒有另外核對，所以每次打包的結果不會逐位元相同。
 - 首頁的下載量（約 48 MB、22 MB）是量測與推算的約數，會隨 Playground 改版變動。
-- 偶爾會「下單後切不到後台」（105 次測試中 2 次），原因仍未明。現在 15 秒沒到會自動再切一次，再失敗會提示重按。
+- 偶爾會「下單後切不到後台」（107 次測試中 2 次），原因仍未明。現在 15 秒沒到會自動再切一次，再失敗會提示重按。
 - 佈景主題的換頁動畫會讓 Chrome 159 在送出訂單時整頁當掉，所以示範商店把它關掉了。
 - 改版時請一併更新首頁上的版本號、安裝數與查詢日期。
 
