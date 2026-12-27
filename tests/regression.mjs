@@ -31,7 +31,7 @@ for (let n = 1; n <= rounds; n++) {
   try {
     await page.goto(url);
     ok('標題', (await page.title()) === '阿伯源味｜WP OK 立即開店');
-    ok('首頁插畫', await page.waitForFunction(() => { const i = [...document.querySelectorAll('#art img')]; return i.length === 16 && i.every(x => x.naturalWidth === 600); }, null, { timeout: 15000 }).then(() => true, () => false));
+    ok('首頁插畫', await page.waitForFunction(() => { const i = [...document.querySelectorAll('#art img')]; return i.length === 18 && i.every(x => x.naturalWidth === 600); }, null, { timeout: 15000 }).then(() => true, () => false));
     ok('未按下前不下載', zips === 0, String(zips));
 
     const t = Date.now();
@@ -39,7 +39,7 @@ for (let n = 1; n <= rounds; n++) {
     await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 60000 });
     const s = await until('商店', () => { const p = document.querySelectorAll('.add_to_cart_button').length; return p && { p, lang: document.documentElement.lang, bar: !!document.querySelector('#wpadminbar') }; });
     sec = (Date.now() - t) / 1000;
-    ok('商品 16 樣', s.p === 16, String(s.p));
+    ok('商品 18 樣', s.p === 18, String(s.p));
     ok('中文', s.lang === 'zh-TW', s.lang);
     ok('買家無工具列', !s.bar);
     ok('內容包只下載一次', zips === 1, String(zips));
@@ -56,8 +56,8 @@ for (let n = 1; n <= rounds; n++) {
     const low = await until('購物車', () => document.querySelector('.woocommerce-shipping-totals')?.innerText);
     ok('未滿千收運費', /宅配/.test(low) && /100/.test(low), low);
     await page.locator('#bar [data-view=shop]').click();
-    await until('回商店', () => document.querySelectorAll('.add_to_cart_button').length === 16);
-    await add(4);
+    await until('回商店', () => document.querySelectorAll('.add_to_cart_button').length === 18);
+    await add(8);
     await visit('/checkout/');
     await until('結帳', () => !!document.querySelector('#place_order') && !document.querySelector('.blockOverlay'));
     const c = await until('運送方式', () => { const x = document.querySelector('.woocommerce-shipping-totals')?.innerText; return x && { ship: x, fields: [...document.querySelectorAll('[id^=billing_]')].filter(e => e.matches('input:not([type=hidden])')).map(e => e.id.slice(8)).join() }; });

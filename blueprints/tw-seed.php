@@ -54,6 +54,8 @@ $catalog = [
         ['府城椪餅 6 入', 'TN-CAKE-02', 240, '外皮膨起、內層黑糖，台南傳統的坐月子點心。', '0.4'],
         ['安平蝦餅 3 包', 'TN-SNACK-01', 270, '安平老街常見的酥脆零嘴。', '0.3'],
         ['安平古早味蜜餞組', 'TN-SNACK-02', 320, '芒果青、楊桃、李子三種口味。', '0.5'],
+        ['安平化核李蜜餞 2 包', 'TN-SNACK-03', 200, '酸甜回甘的李子蜜餞，越嚼越順口。', '0.4'],
+        ['府城雞蛋布丁 4 入', 'TN-PUDDING-01', 220, '滑嫩雞蛋布丁配焦糖，阿伯指定要有。', '0.6'],
     ],
     '產地農產' => [
         ['玉井愛文芒果乾 3 包', 'TN-FRUIT-01', 450, '芒果之鄉玉井，果香濃郁有嚼勁。', '0.4'],
@@ -125,6 +127,8 @@ add_filter('woocommerce_package_rates', function ($rates) {
     $free = array_filter($rates, fn($rate) => 'free_shipping' === $rate->get_method_id());
     return $free ?: $rates;
 }, 100);
+// 所有商品列在同一頁
+add_filter('loop_shop_per_page', fn() => 24, 100);
 PHP);
 
 // 付款：貨到付款可完整走完；RY Tools 綠界模組開啟並鎖在測試模式，不含任何金鑰

@@ -9,5 +9,5 @@ cp assets/og.png .site/assets/
 cp assets/products/*.webp .site/assets/products/
 cp dist/manifest.json dist/tw-shop.*.zip .site/dist/
 count=$(find .site -type f | wc -l)
-[ "$count" -eq 21 ] || { echo "預期 21 個檔案，實際 $count 個，停止部署" >&2; exit 1; }
+[ "$count" -eq 23 ] || { echo "預期 23 個檔案，實際 $count 個，停止部署" >&2; exit 1; }
 wrangler deploy "$@"

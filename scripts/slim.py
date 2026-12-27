@@ -64,7 +64,7 @@ REQUIRED = [
     "wp-content/plugins/ry-woocommerce-tools/ry-woocommerce-tools.php",
 ]
 missing = [f for f in REQUIRED if f not in names]
-if sum(f.startswith("wp-content/uploads/") and "/TN-" in f for f in names) != 16:
-    missing.append("16 張商品圖")
+if sum(f.startswith("wp-content/uploads/") and "/TN-" in f for f in names) != 18:
+    missing.append("18 張商品圖")
 if missing:
     sys.exit("內容包缺少必要檔案：" + ", ".join(missing))
