@@ -2,6 +2,7 @@
 // 需要 playwright-core（可用 PLAYWRIGHT 指定模組路徑）。每次都用全新的瀏覽器設定檔，等同首次造訪。
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright-core');
 const url = process.argv[2] || 'http://localhost:8787/';
+const OPEN_LIMIT = Number(process.env.OPEN_LIMIT || 60) * 1000; // 開店上限秒數；網路慢時可放寬，只驗功能
 const rounds = Number(process.argv[3] || 1);
 const KNOWN = /ViewTransition|Transition was (aborted|skipped)/; // 佈景主題換頁動畫被中斷，不影響功能
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
@@ -36,7 +37,7 @@ for (let n = 1; n <= rounds; n++) {
 
     const t = Date.now();
     await page.locator('.go').first().evaluate(b => b.click());
-    await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: OPEN_LIMIT });
     const s = await until('商店', () => { const p = document.querySelectorAll('.add_to_cart_button').length; return p && { p, lang: document.documentElement.lang, bar: !!document.querySelector('#wpadminbar') }; });
     sec = (Date.now() - t) / 1000;
     ok('商品 18 樣', s.p === 18, String(s.p));
