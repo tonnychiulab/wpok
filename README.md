@@ -9,6 +9,7 @@
 - `assets/`：自繪的商品插畫、圖示與分享圖
 - `scripts/build.sh`：產生 `dist/` 內容包（WordPress 7.2、PHP 8.5、WooCommerce 11.4.1、RY Tools 2026.12.2）
 - `scripts/serve.py`：本機測試，開 <http://localhost:8787/>
+- `tests/one-line.mjs`：檢查首頁每句話都只占一行
 - `tests/regression.mjs`：完整回歸測試，從開店、下單到後台，部署前後都要跑
 - `docs/TEST-LOG.md`：每次測試的成功與失敗紀錄
 - `scripts/deploy.sh`：部署到 Cloudflare，只上傳 21 個公開檔案
@@ -20,3 +21,7 @@
 - 商店是暫存的，重新整理就會重來。
 - 無法驗證真實付款與金流通知；刷卡與超商取貨尚未測試。
 - 改版時請一併更新首頁上的版本號、安裝數與查詢日期。
+
+## 已知限制
+
+- 在 RY Tools 2026.12.2 版的程式裡，沒找到對 WooCommerce 區塊結帳的支援，所以示範商店使用傳統購物車與結帳頁。
