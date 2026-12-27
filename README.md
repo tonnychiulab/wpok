@@ -100,4 +100,6 @@ bash scripts/deploy.sh --dry-run   # 先關掉 serve.py；只檢查不上傳
 
 本專案自有的程式碼、文案與插畫採 [GPL-2.0-or-later](LICENSE)。
 
-商店包內含的 WordPress 佈景主題、WooCommerce、RY Tools、字型與其他套件，依各自的授權條款。
+商店包內含 WooCommerce、RY Tools、佈景主題與字型，依各自的授權，見 [THIRD-PARTY.md](THIRD-PARTY.md)。
+
+想回報問題或參與，見 [CONTRIBUTING.md](CONTRIBUTING.md)；安全性問題見 [SECURITY.md](SECURITY.md)。
