@@ -10,6 +10,12 @@
 - 第 33 次起網路明顯變慢；HiNet、Cloudflare、GitHub 同時都變慢，不是只有本站。原因未確定。
 - 不同版本與網路狀況的秒數不能直接互比。瘦身版在正常網路下的速度**尚未量到**。
 
+## 測試機
+
+- 中古小桌機：AMD Ryzen 7 4700U with Radeon Graphics（2.00 GHz）、16 GB 記憶體（15.4 GB 可用）、內建 AMD Radeon Graphics（496 MB）、64 位元 Windows。
+- 自動測試在 WSL2 內執行，可用記憶體約 7.6 GB；網路為 5 GHz Wi-Fi（Intel 8265）。
+- Mac 的真人測試不是在這台機器上做的。
+
 ## 不計入的測試
 
 | 時間 | 情況 | 不計原因 |
