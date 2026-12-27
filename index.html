@@ -34,7 +34,10 @@ button{font:inherit;cursor:pointer}
 :focus-visible{outline:3px solid #2b6cb0;outline-offset:2px}
 .art{display:grid;grid-template-columns:repeat(8,1fr);gap:.4rem;margin:1.5rem 0}
 .art img{width:100%;height:auto;aspect-ratio:1;border-radius:.5rem;display:block}
-#state{margin:0}
+#state{margin:0;text-align:center;font-weight:700}
+.up{display:inline-block;color:var(--red);font-size:1.5rem;line-height:1;animation:up .8s ease-in-out infinite alternate}
+@keyframes up{to{transform:translateY(-.35rem)}}
+@media(prefers-reduced-motion:reduce){.up{animation:none}}
 footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #dccdb8;font-size:.92rem}
 footer h2{font-size:1.15rem}
 a{color:#8f2f21}
@@ -146,7 +149,7 @@ async function start() {
   client = wp;
   performance.mark('shop-ready');
   document.documentElement.dataset.ready = '1';
-  $('#state').textContent = '商店準備好了，按下就能逛。';
+  $('#state').innerHTML = '<span class="up" aria-hidden="true">↑</span> 店開好了，直接點下去啊！';
   $('#wait').hidden = true;
 }
 
