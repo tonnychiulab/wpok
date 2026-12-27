@@ -74,7 +74,7 @@ a{color:#8f2f21}
 <li>這是暫存網站，重新整理或關閉分頁後資料就會消失。</li>
 <li>商品皆為虛構。請勿輸入真實個人資料、信用卡或金流金鑰。</li>
 <li>無法驗證真實付款與金流通知。</li>
-<li>首次使用約下載 55 MB。用手機或行動網路時，按下按鈕才會開始下載。</li>
+<li>首次約下載 61 MB，載到 36 MB 就能開逛。用手機或行動網路時，按下按鈕才會開始下載。</li>
 </ul>
 <h2>為什麼選 RY Tools</h2>
 <ul class="short">
@@ -108,7 +108,7 @@ a{color:#8f2f21}
 <div id="bar"><b>府城選物 示範商店</b>
 <button data-view="shop">逛商店</button><button data-view="orders">看訂單</button><button data-view="admin">RY Tools 設定</button><button id="back">回說明</button></div>
 <div id="view"><iframe id="wp" title="示範商店"></iframe>
-<div id="wait"><p id="msg">正在準備你的商店…</p><progress id="prog" max="100" value="0" aria-label="載入進度"></progress><div class="art"></div></div></div>
+<div id="wait"><p id="msg">正在準備你的商店…</p><progress id="prog" max="100" value="0" aria-label="載入進度"></progress><p id="slow"></p><div class="art"></div></div></div>
 </div>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -142,11 +142,31 @@ function arrive(path) {
   else go(target, tries - 1);
 }
 
+// 只顯示真的進度；WordPress 引擎的下載量讀不到，就用來回動畫加秒數，不假裝有百分比
+function report(value, text) {
+  if (value === null) $('#prog').removeAttribute('value'); else $('#prog').value = value;
+  $('#msg').textContent = text;
+}
+async function download() {
+  const get = async url => { const r = await fetch(url); if (!r.ok) throw Error(url + ' ' + r.status); return r; };
+  const { zip, bytes } = await (await get('dist/manifest.json')).json();
+  const reader = (await get('dist/' + zip)).body.getReader();
+  const parts = [], mb = n => (n / 1e6).toFixed(0);
+  let loaded = 0;
+  for (let c; !(c = await reader.read()).done;) {
+    parts.push(c.value);
+    loaded += c.value.length;
+    report(50 * loaded / bytes, `正在下載商店 ${mb(loaded)}／${mb(bytes)} MB`);
+  }
+  if (loaded !== bytes) throw Error(`zip ${loaded}/${bytes}`);
+  report(null, '商店到貨，正在下載 WordPress（約 13 MB）…');
+  return new File(parts, 'tw-shop.zip');
+}
+
 async function start() {
   $('#state').textContent = '商店正在背景準備中，你可以先看說明。';
   // 內容包與 PHP 引擎同時下載，並直接交給 Playground，避免重複下載
-  const zip = fetch('dist/manifest.json').then(r => { if (!r.ok) throw Error('manifest ' + r.status); return r.json(); })
-    .then(m => fetch('dist/' + m.zip)).then(r => { if (!r.ok) throw Error('zip ' + r.status); return r.arrayBuffer(); });
+  const zip = download();
   zip.catch(() => {});
   const { startPlaygroundWeb, importWordPressFiles, login } = await import(PLAYGROUND + '/client/index.js');
   const wp = await startPlaygroundWeb({
@@ -159,7 +179,10 @@ async function start() {
     },
   });
   await wp.isReady();
-  await importWordPressFiles(wp, { wordPressFilesZip: new File([await zip], 'tw-shop.zip') });
+  const file = await zip;
+  report(85, '正在把商品上架…');
+  await importWordPressFiles(wp, { wordPressFilesZip: file });
+  report(95, '快好了，正在開門…');
   await login(wp, { username: 'admin' }); // 匯入會換掉資料庫，必須在之後登入
   await wp.goTo('/');
   client = wp;
@@ -172,14 +195,17 @@ async function start() {
 
 function prepare() {
   if (!boot) {
-    const t0 = Date.now();
-    const timer = setInterval(() => { $('#prog').value = 95 * (1 - Math.exp((t0 - Date.now()) / 7000)); }, 200);
+    const since = Date.now();
+    const timer = setInterval(() => {
+      const s = Math.round((Date.now() - since) / 1000);
+      $('#slow').textContent = `已等 ${s} 秒` + (s < 30 ? '' : '，網路比較慢，還在跑，先別關掉');
+    }, 1000);
     boot = start().catch(error => {
       console.error(error);
       boot = undefined;
       $('#msg').textContent = $('#state').textContent = '商店沒有開成功，請檢查網路後再按一次。';
       throw error;
-    }).finally(() => clearInterval(timer));
+    }).finally(() => { clearInterval(timer); $('#slow').textContent = ''; });
     boot.catch(() => {});
   }
   return boot;
@@ -192,7 +218,7 @@ async function show(next, again = false) {
   $('#stage').inert = false;
   $('#home').inert = true;
   for (const b of document.querySelectorAll('#bar [data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
-  if (!client) $('#msg').textContent = '正在準備你的商店…';
+  if (!boot) $('#msg').textContent = '正在準備你的商店…';
   try { await prepare(); } catch { return; }
   if (view === next && (again || !ARRIVED[next].test(current))) await go(next);
 }
