@@ -129,6 +129,10 @@ add_filter('woocommerce_package_rates', function ($rates) {
 }, 100);
 // 所有商品列在同一頁
 add_filter('loop_shop_per_page', fn() => 24, 100);
+// 關掉換頁動畫：佈景主題的 @view-transition 會讓 Chrome 159 在送出訂單時整頁當掉
+foreach (['wp_head', 'admin_head'] as $hook) {
+    add_action($hook, function () { echo '<style>@view-transition{navigation:none}</style>'; }, 9999);
+}
 PHP);
 
 // 付款：貨到付款可完整走完；RY Tools 綠界模組開啟，預設為測試模式（後台仍可改），不含任何金鑰
