@@ -35,6 +35,9 @@ button{font:inherit;cursor:pointer}
 .art{display:grid;grid-template-columns:repeat(8,1fr);gap:.4rem;margin:1.5rem 0}
 .art img{width:100%;height:auto;aspect-ratio:1;border-radius:.5rem;display:block}
 #state{margin:0}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #dccdb8;font-size:.92rem}
+footer h2{font-size:1.15rem}
+a{color:#8f2f21}
 .short{white-space:nowrap;padding-left:1.4rem}
 .alive{margin:2.5rem 0;text-align:center;line-height:1.6;text-wrap:balance}
 .alive strong{display:block;font-size:1.35rem;color:var(--red)}
@@ -58,9 +61,9 @@ button{font:inherit;cursor:pointer}
 <body>
 <main id="home">
 <h1>台南好味道，開一間給你逛</h1>
-<p>點一下，就在你的瀏覽器裡開一間賣台南特產的正體中文 WooCommerce 商店，不用安裝，也不用註冊。</p>
+<p>免安裝、免註冊，點一下就開店。</p>
 <button class="go" data-view="shop">逛商店並下單<small>用貨到付款完成一張訂單</small></button>
-<button class="go" data-view="admin">看店家後台<small>RY Tools 設定；剛才下的訂單也看得到</small></button>
+<button class="go" data-view="orders">看店家後台<small>換你當老闆，剛才下的訂單都在這</small></button>
 <p id="state" role="status"></p>
 <div class="art" id="art"></div>
 <p class="alive"><strong>WP 沒事。</strong><span>不同世代的人，還會因為它在小聚認識、互相幫忙。</span></p>
@@ -82,6 +85,13 @@ button{font:inherit;cursor:pointer}
 <p><small>資料來源：<a href="https://tw.wordpress.org/plugins/ry-woocommerce-tools/">WordPress.org 外掛頁</a>、外掛原始碼與本站實測，2026-12-27 查詢。</small></p>
 <p>阿伯我逛過很多外掛，最後停在 <strong>RY Tools</strong>。<br>不是人情，是真的好用。</p>
 <p>跟外掛作者是在 WP 小聚認識的。<br>哪一場？忘了，<strong>小聚宇宙</strong>太多重。<br>— Tonny</p>
+<footer>
+<h2>致謝開源</h2>
+<p>沒有他們，阿伯開不了店。</p>
+<p>商店裡：<a href="https://wordpress.org/">WordPress</a>、<a href="https://github.com/WordPress/wordpress-playground">WordPress Playground</a>、<a href="https://github.com/woocommerce/woocommerce">WooCommerce</a>、<a href="https://tw.wordpress.org/plugins/ry-woocommerce-tools/">RY Tools</a>、<a href="https://www.php.net/">PHP</a>、<a href="https://sqlite.org/">SQLite</a>、<a href="https://github.com/WordPress/sqlite-database-integration">SQLite Database Integration</a>、<a href="https://emscripten.org/">Emscripten</a>、<a href="https://github.com/rsms/inter">Inter 字型</a>。</p>
+<p>工具箱：<a href="https://nodejs.org/">Node.js</a>、<a href="https://www.python.org/">Python</a>、<a href="https://playwright.dev/">Playwright</a>、<a href="https://github.com/cloudflare/workers-sdk">Wrangler</a>。</p>
+<p>還有把 WordPress 翻成正體中文的<a href="https://translate.wordpress.org/locale/zh-tw/">台灣翻譯志工</a>，以及每一位寫程式、回報問題、辦小聚的人。</p>
+</footer>
 </main>
 <div id="stage" inert>
 <div id="bar"><b>府城選物 示範商店</b>
@@ -106,22 +116,25 @@ let boot, client, view = 'shop', shown = '/';
 
 async function start() {
   $('#state').textContent = '商店正在背景準備中，你可以先看說明。';
-  const [{ startPlaygroundWeb }, manifest] = await Promise.all([
-    import(PLAYGROUND + '/client/index.js'),
-    fetch('dist/manifest.json').then(r => { if (!r.ok) throw Error('manifest ' + r.status); return r.json(); }),
-  ]);
-  client = await startPlaygroundWeb({
+  // 內容包與 PHP 引擎同時下載，並直接交給 Playground，避免重複下載
+  const zip = fetch('dist/manifest.json').then(r => { if (!r.ok) throw Error('manifest ' + r.status); return r.json(); })
+    .then(m => fetch('dist/' + m.zip)).then(r => { if (!r.ok) throw Error('zip ' + r.status); return r.arrayBuffer(); });
+  zip.catch(() => {});
+  const { startPlaygroundWeb, importWordPressFiles, login } = await import(PLAYGROUND + '/client/index.js');
+  const wp = await startPlaygroundWeb({
     iframe: $('#wp'),
     remoteUrl: PLAYGROUND + '/remote.html',
     blueprint: {
-      landingPage: '/',
+      landingPage: '/wp-includes/version.php', // 空白頁：匯入前不浪費時間開預設首頁
       preferredVersions: { php: '8.5', wp: '7.2' },
       features: { networking: true },
-      login: true,
-      steps: [{ step: 'importWordPressFiles', wordPressFilesZip: { resource: 'url', url: new URL('dist/' + manifest.zip, location.href).href } }],
     },
   });
-  await client.isReady();
+  await wp.isReady();
+  await importWordPressFiles(wp, { wordPressFilesZip: new File([await zip], 'tw-shop.zip') });
+  await login(wp, { username: 'admin' }); // 匯入會換掉資料庫，必須在之後登入
+  await wp.goTo('/');
+  client = wp;
   performance.mark('shop-ready');
   document.documentElement.dataset.ready = '1';
   $('#state').textContent = '商店準備好了，按下就能逛。';
