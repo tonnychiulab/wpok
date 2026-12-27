@@ -10,6 +10,7 @@
 - `scripts/build.sh`：產生 `dist/` 內容包（WordPress 7.2、PHP 8.5、WooCommerce 11.4.1、RY Tools 2026.12.2）
 - `scripts/serve.py`：本機測試，開 <http://localhost:8787/>
 - `tests/regression.mjs`：完整回歸測試，從開店、下單到後台，部署前後都要跑
+- `docs/TEST-LOG.md`：每次測試的成功與失敗紀錄
 - `scripts/deploy.sh`：部署到 Cloudflare，只上傳 21 個公開檔案
 
 需要 Node.js 24.18 以上、Python 3，部署另需 `wrangler`。
