@@ -75,7 +75,7 @@ a{color:#8f2f21}
 <li>商品虛構，別填真實個資</li>
 <li>別輸入信用卡或金流金鑰</li>
 <li>無法測試真實付款與通知</li>
-<li>首次 48 MB，載 22 MB 就能逛</li>
+<li>首次約 48 MB，22 MB 就能逛</li>
 <li>手機按下按鈕才會下載</li>
 </ul>
 <h2>為什麼選 RY Tools</h2>
@@ -95,12 +95,12 @@ a{color:#8f2f21}
 <li>LINE、Facebook 內建瀏覽器</li>
 <li>真實刷卡與超商取貨</li>
 </ul>
-<p>測過的：電腦版 Chrome，無數次。<br>Mac 的 Safari，阿伯親手下單。<br>測試機：中古小桌機，<br>Ryzen 7 4700U、16 GB 記憶體。</p>
-<p>Codex 和 Grok 還等著鞭策。<br>有錯就改，阿伯不嘴硬。</p>
+<p>測過的：電腦版 Chrome，近百次。<br>Mac 的 Safari，阿伯親手下單。<br>測試機：中古小桌機，<br>Ryzen 7 4700U、16 GB 記憶體。</p>
+<p>Codex 老師改過作業了。<br>Grok 老師還在排隊。<br>有錯就改，阿伯不嘴硬。</p>
 <p>阿伯我逛過很多外掛，<br>最後停在 <strong>RY Tools</strong>。<br>它是我第一個找到的台灣作者外掛。<br>AI 助手 Claude 也推薦，別甩鍋。<br>不是人情，是真的好用。</p>
 <p>跟外掛作者是在 WP 小聚認識的。<br>哪一場？忘了，<strong>小聚宇宙</strong>太多重。<br>— Tonny</p>
 <h2>阿伯的店也在減肥</h2>
-<p>商店包 22.7 MB，瘦到 9.5 MB。<br>先確認瘦完，沒有瘦出病。</p>
+<p>商店包 22.7 MB，瘦到 9.5 MB。<br>少數字型沒帶，換了會缺。</p>
 <footer>
 <h2>致謝開源</h2>
 <p>沒有他們，阿伯開不了店。</p>
@@ -128,23 +128,48 @@ const pics = n => ART.slice(0, n).map(a => `<img src="assets/products/TN-${a}.we
 $('#art').innerHTML = pics(18);
 $('#wait .art').innerHTML = pics(8);
 
-// 到了目的頁的判斷：訂單頁會被 WooCommerce 轉到 post_type=shop_order
-const ARRIVED = { shop: /^\/(\?|$)/, orders: /page=wc-orders|post_type=shop_order/, admin: /tab=rytools/ };
-let boot, client, view = 'shop', current = '/', pending, retry;
+// 到了目的頁的判斷：首頁不含搜尋與排序；訂單頁會被 WooCommerce 轉到 post_type=shop_order，但編輯單筆不算
+const ARRIVED = {
+  shop: u => u.pathname === '/' && !u.search,
+  orders: u => (is(u, 'admin.php', 'page', 'wc-orders') || is(u, 'edit.php', 'post_type', 'shop_order')) && !u.searchParams.has('action'),
+  admin: u => is(u, 'admin.php', 'page', 'wc-settings') && u.searchParams.get('tab') === 'rytools',
+};
+const is = (u, file, key, value) => u.pathname === '/wp-admin/' + file && u.searchParams.get(key) === value;
+const at = (target, path) => ARRIVED[target](new URL(path, 'http://shop'));
+const blank = $('#wp').cloneNode();
+let boot, client, view = 'shop', current = '/', pending;
 
-// 保險：曾偶發切換後停在原頁（原因未明），沒到目的頁就再切一次
-async function go(target, tries = 2) {
-  clearTimeout(retry);
-  pending = { target, tries };
-  retry = setTimeout(() => arrive(''), 15000);
-  await client.goTo(VIEWS[target]);
+// 新要求直接取代前一個；別頁的事件不算數，15 秒沒到才再切一次，再沒到就明說
+// old：被取代、但事件可能晚到的目的地；到達後 3 秒內若被它們蓋掉，就再切回來
+function go(target, tries = 2, old = new Set(pending && [...pending.old, pending.target])) {
+  clearTimeout(pending?.timer);
+  old.delete(target);
+  $('#wait').hidden = true;
+  const mine = pending = { target, old };
+  mine.timer = setTimeout(() => {
+    if (tries > 1) return go(target, tries - 1, old);
+    mine.failed = true;
+    $('#prog').hidden = true;
+    $('#msg').textContent = '沒切過去，上面再按一次。';
+    $('#wait').hidden = false;
+  }, 15000);
+  client.goTo(VIEWS[target]).catch(console.error); // 失敗就等逾時重試
 }
 function arrive(path) {
-  if (path) current = path;
-  if (!pending) return;
-  const { target, tries } = pending;
-  if (ARRIVED[target].test(path) || tries <= 1) { clearTimeout(retry); pending = undefined; }
-  else go(target, tries - 1);
+  current = path;
+  const p = pending;
+  if (!p) return;
+  if (at(p.target, path)) {
+    clearTimeout(p.timer);
+    $('#wait').hidden = true;
+    p.arrived = true;
+    p.failed = false;
+    if (p.old.size) p.timer = setTimeout(() => { pending = undefined; }, 3000);
+    else pending = undefined;
+    return;
+  }
+  const late = p.arrived && [...p.old].find(t => at(t, path));
+  if (late) { p.old.delete(late); go(p.target, 2, p.old); }
 }
 
 // 只顯示真的進度；WordPress 引擎的下載量讀不到，就用來回動畫加秒數，不假裝有百分比
@@ -152,30 +177,45 @@ function report(value, text) {
   if (value === null) $('#prog').removeAttribute('value'); else $('#prog').value = value;
   $('#msg').textContent = text;
 }
-async function download() {
-  const get = async url => { const r = await fetch(url); if (!r.ok) throw Error(url + ' ' + r.status); return r; };
-  const { zip, bytes, size } = await (await get('dist/manifest.json')).json();
-  const reader = (await get('dist/' + zip)).body.getReader();
-  const parts = [], mb = n => (n / 1e6).toFixed(0);
-  let loaded = 0;
-  for (let c; !(c = await reader.read()).done;) {
-    parts.push(c.value);
-    loaded += c.value.length;
-    report(50 * loaded / bytes, `正在下載商店 ${mb(loaded / bytes * size)}／${mb(size)} MB`);
-  }
-  if (loaded !== bytes) throw Error(`zip ${loaded}/${bytes}`);
-  report(null, 'WordPress 下載中，約 13 MB…');
-  return new File(parts, 'tw-shop.zip');
+const STALL = 30000, TOTAL = 300000; // 下載停住 30 秒、或開店超過 5 分鐘，就報錯讓人重按
+async function download(ctl) {
+  let timer;
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(Error('download stalled')), STALL); };
+  const get = async url => {
+    alive();
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) throw Object.assign(Error(url + ' ' + r.status), { status: r.status });
+    return r;
+  };
+  try {
+    let info, response;
+    for (let n = 1; !response; n++) {
+      info = await (await get('dist/manifest.json')).json();
+      try { response = await get('dist/' + info.zip); } catch (e) {
+        if (e.status !== 404 || n === 3) throw e;
+        await new Promise(r => setTimeout(r, 2000)); // 剛好遇到網站更新：重拿清單再試
+      }
+    }
+    const { bytes, size } = info, reader = response.body.getReader();
+    const parts = [], mb = n => (n / 1e6).toFixed(0);
+    let loaded = 0;
+    for (let c; !(c = await reader.read()).done;) {
+      alive();
+      parts.push(c.value);
+      loaded += c.value.length;
+      report(50 * loaded / bytes, `正在下載商店 ${mb(loaded / bytes * size)}／${mb(size)} MB`);
+    }
+    if (loaded !== bytes) throw Error(`zip ${loaded}/${bytes}`);
+    report(null, 'WordPress 下載中，約 13 MB…');
+    return new File(parts, 'tw-shop.zip');
+  } finally { clearTimeout(timer); }
 }
-
-async function start() {
-  $('#state').textContent = '商店準備中，先看看說明。';
-  // 內容包與 PHP 引擎同時下載，並直接交給 Playground，避免重複下載
-  const zip = download();
-  zip.catch(() => {});
+// 重試會換新的 iframe，所以一開始就綁定自己的；已放棄的舊啟動恢復後，下一步就停
+async function engine(iframe, signal) {
   const { startPlaygroundWeb, importWordPressFiles, login } = await import(PLAYGROUND + '/client/index.js');
+  signal.throwIfAborted();
   const wp = await startPlaygroundWeb({
-    iframe: $('#wp'),
+    iframe,
     remoteUrl: PLAYGROUND + '/remote.html',
     blueprint: {
       landingPage: '/wp-includes/version.php', // 空白頁：匯入前不浪費時間開預設首頁
@@ -183,15 +223,27 @@ async function start() {
       features: { networking: true },
     },
   });
+  signal.throwIfAborted();
   await wp.isReady();
-  const file = await zip;
-  report(85, '正在把商品上架…');
-  await importWordPressFiles(wp, { wordPressFilesZip: file });
-  report(95, '快好了，正在開門…');
-  await login(wp, { username: 'admin' }); // 匯入會換掉資料庫，必須在之後登入
-  await wp.goTo('/');
-  client = wp;
-  wp.onNavigation(arrive);
+  return { wp, importWordPressFiles, login };
+}
+
+async function start(ctl) {
+  $('#state').textContent = '商店準備中，先看看說明。';
+  const total = setTimeout(() => ctl.abort(Error('start timeout')), TOTAL);
+  const aborted = new Promise((_, no) => ctl.signal.addEventListener('abort', () => no(ctl.signal.reason)));
+  const step = p => Promise.race([p, aborted]);
+  try {
+    // 內容包與 PHP 引擎同時下載，任一邊失敗就立刻停；內容包直接交給 Playground，避免重複下載
+    const [file, { wp, importWordPressFiles, login }] = await step(Promise.all([download(ctl), engine($('#wp'), ctl.signal)]));
+    report(85, '正在把商品上架…');
+    await step(importWordPressFiles(wp, { wordPressFilesZip: file }));
+    report(95, '快好了，正在開門…');
+    await step(login(wp, { username: 'admin' })); // 匯入會換掉資料庫，必須在之後登入
+    await step(wp.goTo('/'));
+    client = wp;
+    wp.onNavigation(arrive);
+  } finally { clearTimeout(total); }
   performance.mark('shop-ready');
   document.documentElement.dataset.ready = '1';
   $('#state').textContent = '店開了，快按 1，別等阿伯數到 3！';
@@ -200,13 +252,16 @@ async function start() {
 
 function prepare() {
   if (!boot) {
-    const since = Date.now();
+    const since = Date.now(), ctl = new AbortController();
+    report(0, '正在準備你的商店…');
     const timer = setInterval(() => {
       const s = Math.round((Date.now() - since) / 1000);
       $('#slow').textContent = s < 30 ? `已等 ${s} 秒` : `已等 ${s} 秒，網路慢，先別關掉`;
     }, 1000);
-    boot = start().catch(error => {
+    boot = start(ctl).catch(error => {
       console.error(error);
+      ctl.abort(error);
+      $('#wp').replaceWith(blank.cloneNode()); // 丟掉卡住的舊引擎，重按才是乾淨的
       boot = undefined;
       $('#msg').textContent = $('#state').textContent = '沒開成功，檢查網路再按一次。';
       throw error;
@@ -216,16 +271,17 @@ function prepare() {
   return boot;
 }
 
-// again：在上方工具列重按時，一律回到該頁
+// again：在上方工具列重按時，一律回到該頁。首頁按鈕只在已經到了、或正在去的路上才不重切
 async function show(next, again = false) {
   view = next;
   $('#stage').classList.add('on');
   $('#stage').inert = false;
   $('#home').inert = true;
   for (const b of document.querySelectorAll('#bar [data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
-  if (!boot) $('#msg').textContent = '正在準備你的商店…';
   try { await prepare(); } catch { return; }
-  if (view === next && (again || !ARRIVED[next].test(current))) await go(next);
+  if (view !== next) return;
+  const onWay = pending && !pending.failed ? pending.target === next : !pending && next === 'shop' && at('shop', current);
+  if (again || !onWay) go(next);
 }
 
 for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => show(b.dataset.view, Boolean(client && b.closest('#bar'))));

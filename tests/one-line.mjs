@@ -1,8 +1,9 @@
-// 檢查首頁每句話在各種螢幕寬度都只占一行。用法：CHROME=瀏覽器路徑 node tests/one-line.mjs
+// 檢查首頁每句話在各種螢幕寬度都只占一行。用法：CHROME=瀏覽器路徑 node tests/one-line.mjs [index.html 路徑]
 // 開源名單（data-list）除外，但單一名稱不可拆行。
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright-core');
-const file = new URL('../index.html', import.meta.url);
+const file = process.argv[2] ? pathToFileURL(process.argv[2]) : new URL('../index.html', import.meta.url);
 // 程式裡會動態顯示的句子也要檢查
 const script = readFileSync(file, 'utf8').split('<script type="module">')[1].replace(/\/\/.*$/gm, '');
 const live = [...script.matchAll(/'([^'\n;=]*[\u4e00-\u9fff][^'\n;=]*)'|`([^`\n;=]*[\u4e00-\u9fff][^`\n;=]*)`/g)].map(m => (m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, '88'));
@@ -34,6 +35,15 @@ for (const width of [320, 360, 390, 768, 1280]) {
       const allowed = 1 + el.querySelectorAll('br').length + el.querySelectorAll('small, .alive span').length + (el.matches('.alive') ? 1 : 0);
       if (tops.length || lines > allowed) out.push(tops[0] || el.textContent.trim());
     }
+    // 動態句子放進實際顯示的位置再量一次；工具列的字也不可折行
+    const rows = el => { const g = document.createRange(); g.selectNodeContents(el); return new Set([...g.getClientRects()].map(q => Math.round(q.top))).size; };
+    for (const spot of ['#msg', '#state', '#slow']) for (const s of live) {
+      const el = document.querySelector(spot), was = el.textContent;
+      el.textContent = s;
+      if (rows(el) > 1) out.push(spot + ' ' + s);
+      el.textContent = was;
+    }
+    for (const el of document.querySelectorAll('#bar b, #bar button')) if (rows(el) > 1) out.push('#bar ' + el.textContent);
     if (document.documentElement.scrollWidth > innerWidth) out.push('（頁面左右溢出）');
     return [...new Set(out)];
   }, live);

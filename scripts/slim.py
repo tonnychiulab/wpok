@@ -16,6 +16,7 @@ LANGS = ROOT + "wp-content/languages/plugins/"
 SKIP_PLUGINS = (PLUGINS + "akismet/", PLUGINS + "hello.php", PLUGINS + "hello-dolly/", LANGS + "akismet-", LANGS + "hello-dolly-", ROOT + "wp-content/debug.log")
 # 只有切換佈景字型或插入版面範本時才用得到的字型與示意圖；商店使用 Manrope、Inter、JetBrains Mono
 SKIP_ART = re.compile(r"themes/ipsum/assets/(fonts/(archivo|archivo-condensed|besley|stix-two-text)/|fonts/.*-italic\.woff2$|images/)|woocommerce/assets/images/pattern-placeholders/")
+SKIP_LOGS = re.compile(r"wp-content/uploads/wc-logs/.*\.log$")  # 打包時產生的 WooCommerce 紀錄
 SKIP_EXT = (".map", ".po", ".pot", ".lock")  # 執行時用不到
 
 
@@ -45,7 +46,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as
             continue
         if f.endswith(SKIP_EXT) or (f.startswith(THEMES) and not f.startswith(KEEP_THEME)):
             continue
-        if f.startswith(SKIP_PLUGINS) or SKIP_ART.search(f):
+        if f.startswith(SKIP_PLUGINS) or SKIP_ART.search(f) or SKIP_LOGS.search(f):
             continue
         if f.endswith(".mo") and f[:-3] + ".l10n.php" in existing:
             continue  # WordPress 6.5 起優先使用 .l10n.php

@@ -131,7 +131,7 @@ add_filter('woocommerce_package_rates', function ($rates) {
 add_filter('loop_shop_per_page', fn() => 24, 100);
 PHP);
 
-// 付款：貨到付款可完整走完；RY Tools 綠界模組開啟並鎖在測試模式，不含任何金鑰
+// 付款：貨到付款可完整走完；RY Tools 綠界模組開啟，預設為測試模式（後台仍可改），不含任何金鑰
 update_option('woocommerce_cod_settings', ['enabled' => 'yes', 'title' => '貨到付款', 'description' => '收到商品時再付款。', 'instructions' => '收到商品時再付款。', 'enable_for_methods' => [], 'enable_for_virtual' => 'yes']);
 update_option('RY_WT_enabled_ecpay_gateway', 'yes');
 update_option('RY_WT_ecpay_gateway_apiinfo', ['testmode' => 'yes']);

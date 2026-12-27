@@ -1,0 +1,167 @@
+// 切頁與故障恢復測試：用假的 Playground 控制事件順序、斷線與時間，不下載商店，幾秒就跑完。
+// 用法：CHROME=瀏覽器路徑 PLAYWRIGHT=playwright-core 路徑 node tests/switch.mjs [index.html 路徑]
+import { readFileSync } from 'node:fs';
+const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright-core');
+const html = readFileSync(process.argv[2] || new URL('../index.html', import.meta.url), 'utf8');
+const URL_ = 'http://localhost:8787/';
+const ORDERS = '/wp-admin/admin.php?page=wc-orders', ADMIN = '/wp-admin/admin.php?page=wc-settings&tab=rytools';
+const FAKE = `
+export async function startPlaygroundWeb({ iframe }) {
+  const f = window.fake;
+  f.starts++;
+  f.frames.push(iframe);
+  if (f.hang) await new Promise(() => {});
+  return { isReady: async () => {}, goTo: async p => { f.goTos.push(p); }, onNavigation: fn => { f.emit = fn; } };
+}
+export const importWordPressFiles = async () => {};
+export const login = async () => {};`;
+const browser = await chromium.launch({ executablePath: process.env.CHROME });
+const tests = {};
+
+async function open({ manifest, zip, sdk, hang = false } = {}) {
+  const page = await (await browser.newContext()).newPage();
+  const count = { manifest: 0, zip: 0 };
+  await page.route('**/*', async route => {
+    const url = route.request().url();
+    if (url === URL_) return route.fulfill({ contentType: 'text/html', body: html });
+    if (url.endsWith('/client/index.js')) await sdk;
+    if (url.endsWith('/client/index.js')) return route.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: FAKE });
+    if (url.endsWith('manifest.json')) return (count.manifest++, manifest?.(route, count.manifest)) || route.fulfill({ json: { zip: `tw-shop.${count.manifest}.zip`, bytes: 4, size: 4 } });
+    if (url.endsWith('.zip')) return (count.zip++, zip?.(route, count.zip)) || route.fulfill({ body: 'abcd' });
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.addInitScript(hang => { window.fake = { goTos: [], frames: [], starts: 0, hang }; }, hang);
+  await page.clock.install();
+  await page.goto(URL_);
+  const press = sel => page.evaluate(s => document.querySelector(s).click(), sel);
+  return {
+    page, count, press,
+    home: async v => { await press('#back'); await press(`.go[data-view=${v}]`); await page.waitForTimeout(50); },
+    bar: async v => { await press(`#bar [data-view=${v}]`); await page.waitForTimeout(50); },
+    emit: p => page.evaluate(p => window.fake.emit(p), p),
+    goTos: () => page.evaluate(() => fake.goTos.slice(1)), // 第一個是開店時的首頁
+    ready: () => page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 5000 }),
+    msg: () => page.evaluate(() => (document.querySelector('#wait').hidden ? '' : document.querySelector('#msg').textContent)),
+    skip: ms => page.clock.runFor(ms),
+  };
+}
+async function shop(options) { const t = await open(options); await t.press('.go[data-view=shop]'); await t.ready(); return t; }
+const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(`${what}：預期 ${JSON.stringify(want)}，實際 ${JSON.stringify(got)}`); };
+const match = (got, re, what) => { if (!re.test(got)) throw Error(`${what}：實際「${got}」`); };
+
+tests['切頁途中改選別頁，以最後一次為準'] = async () => {
+  const t = await shop();
+  await t.bar('orders'); await t.emit(ORDERS);
+  await t.bar('admin'); await t.home('orders');
+  same(await t.goTos(), [ORDERS, ADMIN, ORDERS], '切頁順序');
+  await t.emit(ADMIN); // 前一次的事件晚到，不能算新要求已完成
+  await t.skip(16000);
+  same((await t.goTos()).length, 4, '晚到事件後仍會逾時重試');
+};
+tests['同目標的舊事件先到、別頁舊事件後到，仍停在最後選的頁'] = async () => {
+  const t = await shop();
+  await t.bar('orders'); await t.bar('admin'); await t.bar('orders');
+  await t.emit(ORDERS); await t.emit(ADMIN);
+  same(await t.goTos(), [ORDERS, ADMIN, ORDERS, ORDERS], '被舊事件蓋掉要切回來');
+  await t.emit(ORDERS); await t.skip(4000);
+  await t.emit(ADMIN); await t.skip(20000); // 之後是使用者自己點的，不可以拉回去
+  same((await t.goTos()).length, 4, '不干擾之後的操作');
+};
+tests['只有參數相同的別頁不算到達'] = async () => {
+  const t = await shop();
+  await t.bar('admin'); await t.emit('/?tab=rytools'); await t.skip(16000);
+  same(await t.goTos(), [ADMIN, ADMIN], 'RY Tools 設定');
+  await t.bar('orders'); await t.emit('/?s=test&post_type=shop_order'); await t.skip(16000);
+  same((await t.goTos()).slice(2), [ORDERS, ORDERS], '訂單');
+};
+tests['失敗的舊啟動恢復後，不會碰重試的新畫面'] = async () => {
+  let release;
+  const sdk = new Promise(r => { release = r; });
+  const t = await open({ sdk, manifest: (r, n) => n === 1 && r.fulfill({ status: 500, body: '' }) });
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(400);
+  match(await t.msg(), /沒開成功/, '第一次');
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(200);
+  release(); await t.ready(); await t.page.waitForTimeout(300);
+  same(await t.page.evaluate(() => [fake.starts, fake.frames.every(f => f === document.querySelector('#wp'))]), [1, true], '啟動次數與畫面');
+};
+tests['搜尋結果頁按逛商店會回首頁'] = async () => {
+  const t = await shop();
+  await t.emit('/?s=%E5%8F%B0%E5%8D%97&post_type=product');
+  await t.home('shop');
+  same(await t.goTos(), ['/'], '切頁');
+};
+tests['訂單編輯頁按看店家後台會回列表'] = async () => {
+  const t = await shop();
+  await t.emit('/wp-admin/admin.php?page=wc-orders&action=edit&id=1');
+  await t.home('orders');
+  same(await t.goTos(), [ORDERS], '切頁');
+};
+tests['停在商店首頁時不重載'] = async () => {
+  const t = await shop();
+  await t.home('shop');
+  same(await t.goTos(), [], '切頁');
+};
+tests['舊事件不消耗重試，逾時才重試'] = async () => {
+  const t = await shop();
+  await t.bar('admin');
+  await t.emit('/checkout/'); await t.emit('/checkout/order-received/1/');
+  same(await t.goTos(), [ADMIN], '舊事件後');
+  await t.skip(16000);
+  same(await t.goTos(), [ADMIN, ADMIN], '15 秒後');
+  same(await t.msg(), '', '重試中不報錯');
+  await t.skip(16000);
+  match(await t.msg(), /再按一次/, '兩次都沒到要說');
+  await t.emit(ADMIN);
+  same(await t.msg(), '', '晚到也要收起錯誤');
+};
+tests['到達後不再重試'] = async () => {
+  const t = await shop();
+  await t.bar('orders'); await t.emit('/wp-admin/edit.php?post_type=shop_order');
+  await t.skip(60000);
+  same(await t.goTos(), [ORDERS], '切頁');
+};
+tests['清單失敗時立刻報錯，再按可重開'] = async () => {
+  const t = await open({ hang: true, manifest: (r, n) => n === 1 && r.fulfill({ status: 500, body: '' }) });
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(500);
+  match(await t.msg(), /沒開成功/, '引擎未完成也要報錯');
+  await t.page.evaluate(() => { fake.hang = false; });
+  await t.press('.go[data-view=shop]'); await t.ready();
+  same(await t.msg(), '', '重開後');
+};
+tests['商店包剛換版（404）會重拿清單'] = async () => {
+  const t = await open({ zip: (r, n) => n === 1 && r.fulfill({ status: 404, body: '' }) });
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(300); await t.skip(3000);
+  await t.ready();
+  same(t.count, { manifest: 2, zip: 2 }, '請求次數');
+};
+tests['商店包一直 404 會停手'] = async () => {
+  const t = await open({ zip: r => r.fulfill({ status: 404, body: '' }) });
+  await t.press('.go[data-view=shop]');
+  for (let i = 0; i < 4; i++) { await t.page.waitForTimeout(200); await t.skip(3000); }
+  match(await t.msg(), /沒開成功/, '訊息');
+  same(t.count.zip, 3, '下載次數');
+};
+tests['下載停住 30 秒會報錯，再按可重開'] = async () => {
+  const t = await open({ zip: (r, n) => n === 1 });
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(300);
+  await t.skip(20000); match(await t.msg(), /下載|準備/, '20 秒還在等');
+  await t.skip(12000); match(await t.msg(), /沒開成功/, '32 秒');
+  await t.press('.go[data-view=shop]'); await t.ready();
+};
+tests['引擎卡住 5 分鐘會報錯，再按可重開'] = async () => {
+  const t = await open({ hang: true });
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(300);
+  await t.skip(240000); match(await t.msg(), /WordPress|準備/, '4 分鐘還在等');
+  await t.skip(61000); match(await t.msg(), /沒開成功/, '5 分鐘後');
+  await t.page.evaluate(() => { fake.hang = false; });
+  await t.press('.go[data-view=shop]'); await t.ready();
+};
+
+const results = await Promise.all(Object.entries(tests).map(async ([name, run]) => {
+  try { await run(); return `通過 ${name}`; } catch (e) { return `失敗 ${name}：${String(e.message).split('\n')[0]}`; }
+}));
+await browser.close();
+console.log(results.join('\n'));
+const failed = results.filter(r => r.startsWith('失敗')).length;
+console.log(`${results.length - failed}/${results.length} 通過`);
+process.exit(failed ? 1 : 0);

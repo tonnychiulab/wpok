@@ -3,11 +3,13 @@
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright-core');
 const url = process.argv[2] || 'http://localhost:8787/';
 const OPEN_LIMIT = Number(process.env.OPEN_LIMIT || 60) * 1000; // 開店上限秒數；網路慢時可放寬，只驗功能
-const rounds = Number(process.argv[3] || 1);
+const rounds = Number(process.argv[3] ?? 1);
+if (!Number.isInteger(rounds) || rounds < 1 || !(OPEN_LIMIT > 0 && Number.isFinite(OPEN_LIMIT))) { console.error('次數必須是正整數，OPEN_LIMIT 必須大於 0'); process.exit(2); }
+const money = s => Number(String(s).replace(/[^\d.]/g, '')); // NT$1,000 → 1000
 const KNOWN = /ViewTransition|Transition was (aborted|skipped)/; // 佈景主題換頁動畫被中斷，不影響功能
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const times = [];
-let failed = 0;
+let failed = 0, done = 0;
 
 for (let n = 1; n <= rounds; n++) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -45,20 +47,27 @@ for (let n = 1; n <= rounds; n++) {
     ok('買家無工具列', !s.bar);
     ok('內容包只下載一次', zips === 1, String(zips));
 
-    // 滿千免運：全部商品各一件必定超過 1000
+    // 第一件真的按按鈕加購，其餘直接呼叫並逐一確認回應；合計必定超過 1000
+    const goods = await shop().evaluate(() => [...document.querySelectorAll('.add_to_cart_button')].slice(0, 8).map(b => { const li = b.closest('li'); return { name: li.querySelector('h2').innerText.trim(), price: Number(li.querySelector('.amount').innerText.replace(/[^\d.]/g, '')) }; }));
+    ok('讀得到品名與售價', goods.length === 8 && goods.every(g => g.name && g.price > 0), JSON.stringify(goods));
     const add = many => shop().evaluate(async count => {
-      const scope = location.pathname.match(/^\/scope:[^/]+/)[0];
-      const ids = [...document.querySelectorAll('.add_to_cart_button')].slice(0, count).map(b => b.dataset.product_id);
-      for (const id of ids) await fetch(scope + '/?wc-ajax=add_to_cart', { method: 'POST', body: new URLSearchParams({ product_id: id, quantity: 1 }) });
-      return ids.length;
+      const scope = location.pathname.match(/^\/scope:[^/]+/)[0], bad = [];
+      for (const b of [...document.querySelectorAll('.add_to_cart_button')].slice(0, count)) {
+        const res = await fetch(scope + '/?wc-ajax=add_to_cart', { method: 'POST', body: new URLSearchParams({ product_id: b.dataset.product_id, quantity: 1 }) });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.cart_hash || json.error) bad.push(b.dataset.product_id);
+      }
+      return bad.join();
     }, many);
-    await add(1);
+    await shop().locator('.add_to_cart_button').first().click();
+    await until('按鈕加購', async () => (await (await fetch(location.pathname.match(/^\/scope:[^/]+/)[0] + '/wp-json/wc/store/v1/cart')).json()).items_count === 1);
     await visit('/cart/');
     const low = await until('購物車', () => document.querySelector('.woocommerce-shipping-totals')?.innerText);
-    ok('未滿千收運費', /宅配/.test(low) && /100/.test(low), low);
+    ok('未滿千收運費', /宅配/.test(low) && money(low.match(/NT\$\s*[\d,.]+/)?.[0]) === 100, low);
     await page.locator('#bar [data-view=shop]').click();
     await until('回商店', () => document.querySelectorAll('.add_to_cart_button').length === 18);
-    await add(8);
+    const refused = await add(8);
+    ok('加購都成功', refused === '', refused);
     await visit('/checkout/');
     await until('結帳', () => !!document.querySelector('#place_order') && !document.querySelector('.blockOverlay'));
     const c = await until('運送方式', () => { const x = document.querySelector('.woocommerce-shipping-totals')?.innerText; return x && { ship: x, fields: [...document.querySelectorAll('[id^=billing_]')].filter(e => e.matches('input:not([type=hidden])')).map(e => e.id.slice(8)).join() }; });
@@ -70,11 +79,36 @@ for (let n = 1; n <= rounds; n++) {
     await shop().locator('#place_order').click();
     const order = await until('訂單完成', () => /order-received/.test(location.pathname) && document.body.innerText.match(/訂單編號：?\s*(\d+)/)?.[1]);
 
+    // 第一樣 2 件、其餘 7 樣各 1 件，免運
+    const want = goods.map((g, i) => `${g.name}|${i ? 1 : 2}|${g.price * (i ? 1 : 2)}`).sort().join('\n');
+    const total = goods.reduce((sum, g) => sum + g.price, goods[0].price);
+    const bill = await shop().evaluate(() => {
+      const item = key => [...document.querySelectorAll('.wc-block-order-confirmation-summary-list-item')].map(e => e.innerText).find(s => s.includes(key)) || '';
+      return { total: item('總計'), pay: item('付款'), rows: [...document.querySelectorAll('td.wc-block-order-confirmation-totals__product')].map(e => { const m = e.innerText.match(/^([\s\S]*?)\s*×\s*(\d+)/); return `${m?.[1].trim()}|${m?.[2]}|${e.nextElementSibling.innerText.replace(/[^\d.]/g, '')}`; }).sort().join('\n') };
+    });
+    ok('訂單總額', money(bill.total) === total, `${bill.total}／應為 ${total}`);
+    ok('訂單逐項品名、數量、小計', bill.rows === want, bill.rows);
+    ok('貨到付款', /貨到付款/.test(bill.pay), bill.pay);
+
     await page.locator('#back').click();
     ok('回說明', await page.evaluate(() => !document.querySelector('#home').inert && document.querySelector('#stage').inert));
     await page.locator('.go').nth(1).click();
     const list = await until('訂單列表', () => /shop_order|wc-orders/.test(location.href) && document.querySelector('.wp-list-table')?.innerText);
-    ok('後台看得到訂單', list.includes('#' + order), order);
+    const row = list.split('\n').find(l => new RegExp('#' + order + '(?!\\d)').test(l));
+    ok('後台看得到訂單', !!row, order);
+    // 切設定的途中改選訂單，要停在最後選的那頁
+    await page.locator('#bar [data-view=admin]').click();
+    await page.waitForTimeout(200);
+    await page.locator('#back').click();
+    await page.locator('.go').nth(1).click();
+    await page.waitForTimeout(4000);
+    await until('以最後一次選擇為準', () => /shop_order|wc-orders/.test(location.href) && !!document.querySelector('.wp-list-table'));
+    // 搜尋結果頁也算離開首頁，按「逛商店」要回得去
+    await visit('/?s=' + encodeURIComponent('台南') + '&post_type=product');
+    await until('搜尋結果', () => /[?&]s=/.test(location.search) && document.readyState === 'complete');
+    await page.locator('#back').click();
+    await page.locator('.go').first().click();
+    await until('從搜尋回首頁', () => !location.search && document.querySelectorAll('.add_to_cart_button').length === 18);
     // 在商店內自行點到別頁後，回說明再按同一個按鈕也要有反應
     await visit('/cart/');
     await until('離開後台', () => /\/cart\//.test(location.pathname) && document.readyState === 'complete');
@@ -90,10 +124,11 @@ for (let n = 1; n <= rounds; n++) {
   } catch (e) { bad.push(String(e).slice(0, 250)); }
   if (sec) times.push(sec);
   if (bad.length) failed++;
+  done++;
   console.log(`第 ${n} 次 ${bad.length ? '失敗：' + bad.join('；') : '通過'}，開店 ${sec ?? '-'} 秒`);
   await context.close();
 }
 await browser.close();
 times.sort((a, b) => a - b);
 console.log(`${rounds - failed}/${rounds} 通過；開店秒數 最快 ${times[0]}、中位數 ${times[Math.floor(times.length / 2)]}、最慢 ${times.at(-1)}`);
-process.exit(failed ? 1 : 0);
+process.exit(failed || done !== rounds ? 1 : 0);
