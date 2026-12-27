@@ -16,4 +16,4 @@ PY
 $PLAYGROUND_CLI build-snapshot --php=8.5 --wp=7.2 --blueprint="$tmp/build.json" --mount-dir assets/products /product-images --outfile="$tmp/full.zip"
 mkdir -p dist
 python3 -I scripts/slim.py "$tmp/full.zip" "$tmp/tw-shop.zip"
-python3 -I scripts/release.py "$tmp/tw-shop.zip"
+node scripts/release.mjs "$tmp/tw-shop.zip"

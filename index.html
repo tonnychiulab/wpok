@@ -74,7 +74,7 @@ a{color:#8f2f21}
 <li>這是暫存網站，重新整理或關閉分頁後資料就會消失。</li>
 <li>商品皆為虛構。請勿輸入真實個人資料、信用卡或金流金鑰。</li>
 <li>無法驗證真實付款與金流通知。</li>
-<li>首次約下載 61 MB，載到 36 MB 就能開逛。用手機或行動網路時，按下按鈕才會開始下載。</li>
+<li>首次約下載 48 MB，載到 22 MB 就能開逛。用手機或行動網路時，按下按鈕才會開始下載。</li>
 </ul>
 <h2>為什麼選 RY Tools</h2>
 <ul class="short">
@@ -96,6 +96,8 @@ a{color:#8f2f21}
 <p class="line">測過的：電腦版 Chrome，無數次。<br>Mac 的 Safari，阿伯親手下單。</p>
 <p>阿伯我逛過很多外掛，最後停在 <strong>RY Tools</strong>。<br>它是我第一個找到的台灣作者外掛。<br>AI 助手 Claude 也推薦了它，別想甩鍋。<br>不是人情，是真的好用。</p>
 <p>跟外掛作者是在 WP 小聚認識的。<br>哪一場？忘了，<strong>小聚宇宙</strong>太多重。<br>— Tonny</p>
+<h2>阿伯的店也在減肥</h2>
+<p class="line">商店包 22.7 MB，瘦到 9.5 MB。<br>先確認瘦完，沒有瘦出病。</p>
 <footer>
 <h2>致謝開源</h2>
 <p>沒有他們，阿伯開不了店。</p>
@@ -149,14 +151,14 @@ function report(value, text) {
 }
 async function download() {
   const get = async url => { const r = await fetch(url); if (!r.ok) throw Error(url + ' ' + r.status); return r; };
-  const { zip, bytes } = await (await get('dist/manifest.json')).json();
+  const { zip, bytes, size } = await (await get('dist/manifest.json')).json();
   const reader = (await get('dist/' + zip)).body.getReader();
   const parts = [], mb = n => (n / 1e6).toFixed(0);
   let loaded = 0;
   for (let c; !(c = await reader.read()).done;) {
     parts.push(c.value);
     loaded += c.value.length;
-    report(50 * loaded / bytes, `正在下載商店 ${mb(loaded)}／${mb(bytes)} MB`);
+    report(50 * loaded / bytes, `正在下載商店 ${mb(loaded / bytes * size)}／${mb(size)} MB`);
   }
   if (loaded !== bytes) throw Error(`zip ${loaded}/${bytes}`);
   report(null, '商店到貨，正在下載 WordPress（約 13 MB）…');

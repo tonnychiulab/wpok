@@ -17,6 +17,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         long = self.path.split("?")[0].endswith(".zip")
         self.send_header("Cache-Control", "public, max-age=31536000, immutable" if long else "no-cache")
+        if long:
+            self.send_header("Content-Encoding", "br")  # 內容包已預先壓好，與 worker.js 相同
         super().end_headers()
 
 
