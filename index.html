@@ -28,16 +28,14 @@ body{font:17px/1.7 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;marg
 main{max-width:46rem;margin:0 auto;padding:2.5rem 1rem}
 h1{font-size:1.8rem;line-height:1.3;margin:0 0 .5rem}
 button{font:inherit;cursor:pointer}
-.go{display:block;width:100%;text-align:left;padding:1rem 1.2rem;margin:.75rem 0;border:2px solid var(--red);border-radius:.7rem;background:#fff;color:var(--ink);font-weight:700}
+.go{display:flex;align-items:center;gap:1.1rem;width:100%;text-align:left;padding:1rem 1.2rem;margin:.75rem 0;border:2px solid var(--red);border-radius:.7rem;background:#fff;color:var(--ink);font-weight:700}
 .go:first-of-type{background:var(--red);color:#fff}
+.n{font-size:2.4rem;line-height:1;min-width:1.5rem;text-align:center}
 .go small{display:block;font-weight:400}
 :focus-visible{outline:3px solid #2b6cb0;outline-offset:2px}
 .art{display:grid;grid-template-columns:repeat(8,1fr);gap:.4rem;margin:1.5rem 0}
 .art img{width:100%;height:auto;aspect-ratio:1;border-radius:.5rem;display:block}
 #state{margin:0;text-align:center;font-weight:700}
-.up{display:inline-block;color:var(--red);font-size:1.5rem;line-height:1;animation:up .8s ease-in-out infinite alternate}
-@keyframes up{to{transform:translateY(-.35rem)}}
-@media(prefers-reduced-motion:reduce){.up{animation:none}}
 footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #dccdb8;font-size:.92rem}
 footer h2{font-size:1.15rem}
 a{color:#8f2f21}
@@ -65,9 +63,9 @@ a{color:#8f2f21}
 <main id="home">
 <h1>台南好味道，開一間給你逛</h1>
 <p>免安裝、免註冊，點一下就開店。</p>
-<button class="go" data-view="shop">逛商店並下單<small>用貨到付款完成一張訂單</small></button>
-<button class="go" data-view="orders">看店家後台<small>換你當老闆，剛才下的訂單都在這</small></button>
-<p id="state" role="status"></p>
+<button class="go" data-view="shop"><b class="n">1</b><span>逛商店並下單<small>用貨到付款完成一張訂單</small></span></button>
+<button class="go" data-view="orders"><b class="n">2</b><span>看店家後台<small>換你當老闆，剛才下的訂單都在這</small></span></button>
+<p id="state" role="status">乖，兩步就好，不用等阿伯數到 3。</p>
 <div class="art" id="art"></div>
 <p class="alive"><strong>WP 沒事。</strong><span>不同世代的人，還會因為它在小聚認識、互相幫忙。</span></p>
 <h2>使用前請知道</h2>
@@ -149,7 +147,7 @@ async function start() {
   client = wp;
   performance.mark('shop-ready');
   document.documentElement.dataset.ready = '1';
-  $('#state').innerHTML = '<span class="up" aria-hidden="true">↑</span> 店開好了，直接點下去啊！';
+  $('#state').textContent = '店開好了，快按 1，別讓阿伯數到 3！';
   $('#wait').hidden = true;
 }
 
