@@ -123,7 +123,24 @@ const pics = n => ART.slice(0, n).map(a => `<img src="assets/products/TN-${a}.we
 $('#art').innerHTML = pics(18);
 $('#wait .art').innerHTML = pics(8);
 
-let boot, client, view = 'shop', shown = '/';
+// 到了目的頁的判斷：訂單頁會被 WooCommerce 轉到 post_type=shop_order
+const ARRIVED = { shop: /^\/(\?|$)/, orders: /page=wc-orders|post_type=shop_order/, admin: /tab=rytools/ };
+let boot, client, view = 'shop', current = '/', pending, retry;
+
+// 保險：曾偶發切換後停在原頁（原因未明），沒到目的頁就再切一次
+async function go(target, tries = 2) {
+  clearTimeout(retry);
+  pending = { target, tries };
+  retry = setTimeout(() => arrive(''), 15000);
+  await client.goTo(VIEWS[target]);
+}
+function arrive(path) {
+  if (path) current = path;
+  if (!pending) return;
+  const { target, tries } = pending;
+  if (ARRIVED[target].test(path) || tries <= 1) { clearTimeout(retry); pending = undefined; }
+  else go(target, tries - 1);
+}
 
 async function start() {
   $('#state').textContent = '商店正在背景準備中，你可以先看說明。';
@@ -146,6 +163,7 @@ async function start() {
   await login(wp, { username: 'admin' }); // 匯入會換掉資料庫，必須在之後登入
   await wp.goTo('/');
   client = wp;
+  wp.onNavigation(arrive);
   performance.mark('shop-ready');
   document.documentElement.dataset.ready = '1';
   $('#state').textContent = '店開好了，快按 1，別讓阿伯數到 3！';
@@ -176,7 +194,7 @@ async function show(next, again = false) {
   for (const b of document.querySelectorAll('#bar [data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view);
   if (!client) $('#msg').textContent = '正在準備你的商店…';
   try { await prepare(); } catch { return; }
-  if (view === next && (again || shown !== VIEWS[next])) { shown = VIEWS[next]; await client.goTo(shown); }
+  if (view === next && (again || !ARRIVED[next].test(current))) await go(next);
 }
 
 for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => show(b.dataset.view, Boolean(client && b.closest('#bar'))));

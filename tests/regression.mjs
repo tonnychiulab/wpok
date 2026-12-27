@@ -74,6 +74,12 @@ for (let n = 1; n <= rounds; n++) {
     await page.locator('.go').nth(1).click();
     const list = await until('訂單列表', () => /shop_order|wc-orders/.test(location.href) && document.querySelector('.wp-list-table')?.innerText);
     ok('後台看得到訂單', list.includes('#' + order), order);
+    // 在商店內自行點到別頁後，回說明再按同一個按鈕也要有反應
+    await visit('/cart/');
+    await until('離開後台', () => /\/cart\//.test(location.pathname) && document.readyState === 'complete');
+    await page.locator('#back').click();
+    await page.locator('.go').nth(1).click();
+    await until('再按一次看店家後台', () => /shop_order|wc-orders/.test(location.href) && !!document.querySelector('.wp-list-table'));
     await page.locator('#bar [data-view=admin]').click();
     await until('RY Tools 設定', () => /tab=rytools/.test(location.href) && /綠界/.test(document.querySelector('#mainform')?.innerText || ''));
     await visit('/wp-admin/plugins.php');
