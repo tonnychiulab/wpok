@@ -12,8 +12,8 @@ THEMES = ROOT + "wp-content/themes/"
 KEEP_THEME = THEMES + "ipsum/"  # WP 7.2 預設主題；匯入會取代整個 themes 目錄，所以必須帶著
 PLUGINS = ROOT + "wp-content/plugins/"
 LANGS = ROOT + "wp-content/languages/plugins/"
-# 示範商店用不到的內建外掛與其語言檔
-SKIP_PLUGINS = (PLUGINS + "akismet/", PLUGINS + "hello.php", PLUGINS + "hello-dolly/", LANGS + "akismet-", LANGS + "hello-dolly-")
+# 示範商店用不到的內建外掛、語言檔，以及打包時產生的除錯紀錄
+SKIP_PLUGINS = (PLUGINS + "akismet/", PLUGINS + "hello.php", PLUGINS + "hello-dolly/", LANGS + "akismet-", LANGS + "hello-dolly-", ROOT + "wp-content/debug.log")
 # 只有切換佈景字型或插入版面範本時才用得到的字型與示意圖；商店使用 Manrope、Inter、JetBrains Mono
 SKIP_ART = re.compile(r"themes/ipsum/assets/(fonts/(archivo|archivo-condensed|besley|stix-two-text)/|fonts/.*-italic\.woff2$|images/)|woocommerce/assets/images/pattern-placeholders/")
 SKIP_EXT = (".map", ".po", ".pot", ".lock")  # 執行時用不到

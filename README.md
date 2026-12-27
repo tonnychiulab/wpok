@@ -25,3 +25,9 @@
 ## 已知限制
 
 - 在 RY Tools 2026.12.2 版的程式裡，沒找到對 WooCommerce 區塊結帳的支援，所以示範商店使用傳統購物車與結帳頁。
+
+## 授權
+
+本專案自有的程式碼、文案與插畫採 [GPL-2.0-or-later](LICENSE)。
+
+商店包內含的 WordPress 佈景主題、WooCommerce、RY Tools、字型與其他套件，依各自的授權條款。
