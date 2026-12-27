@@ -5,13 +5,23 @@ const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright-core');
 const html = readFileSync(process.argv[2] || new URL('../index.html', import.meta.url), 'utf8');
 const URL_ = 'http://localhost:8787/';
 const ORDERS = '/wp-admin/admin.php?page=wc-orders', ADMIN = '/wp-admin/admin.php?page=wc-settings&tab=rytools';
+// 照官方 remote.html 的行為：goTo() 等到下一次載入才完成；網址有變才通知；
+// 頁面忙到沒回應時，會把「要求去的網址」當成目前網址先通知（用 emit 模擬）
 const FAKE = `
 export async function startPlaygroundWeb({ iframe }) {
   const f = window.fake;
   f.starts++;
   f.frames.push(iframe);
   if (f.hang) await new Promise(() => {});
-  return { isReady: async () => {}, goTo: async p => { f.goTos.push(p); }, onNavigation: fn => { f.emit = fn; } };
+  let last, actual, listen, waiting = [];
+  f.emit = p => { if (p !== last) { last = p; listen?.(p); } };
+  f.load = p => { actual = p; waiting.splice(0).forEach(done => done()); f.emit(p); };
+  return {
+    isReady: async () => {},
+    goTo: p => { f.goTos.push(p); const loaded = new Promise(done => waiting.push(done)); if (!listen) f.load(p); return loaded; },
+    getCurrentURL: async () => actual,
+    onNavigation: async fn => { listen = fn; },
+  };
 }
 export const importWordPressFiles = async () => {};
 export const login = async () => {};`;
@@ -38,7 +48,8 @@ async function open({ manifest, zip, sdk, hang = false } = {}) {
     page, count, press,
     home: async v => { await press('#back'); await press(`.go[data-view=${v}]`); await page.waitForTimeout(50); },
     bar: async v => { await press(`#bar [data-view=${v}]`); await page.waitForTimeout(50); },
-    emit: p => page.evaluate(p => window.fake.emit(p), p),
+    emit: async p => { await page.evaluate(p => window.fake.emit(p), p); await page.waitForTimeout(20); },
+    load: async p => { await page.evaluate(p => window.fake.load(p), p); await page.waitForTimeout(20); },
     goTos: () => page.evaluate(() => fake.goTos.slice(1)), // 第一個是開店時的首頁
     ready: () => page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 5000 }),
     msg: () => page.evaluate(() => (document.querySelector('#wait').hidden ? '' : document.querySelector('#msg').textContent)),
@@ -51,27 +62,45 @@ const match = (got, re, what) => { if (!re.test(got)) throw Error(`${what}：實
 
 tests['切頁途中改選別頁，以最後一次為準'] = async () => {
   const t = await shop();
-  await t.bar('orders'); await t.emit(ORDERS);
+  await t.bar('orders'); await t.load(ORDERS);
   await t.bar('admin'); await t.home('orders');
   same(await t.goTos(), [ORDERS, ADMIN, ORDERS], '切頁順序');
-  await t.emit(ADMIN); // 前一次的事件晚到，不能算新要求已完成
+  await t.load(ADMIN); // 前一次的頁面晚到，不能算新要求已完成
   await t.skip(16000);
-  same((await t.goTos()).length, 4, '晚到事件後仍會逾時重試');
+  same((await t.goTos()).length, 4, '晚到後仍會逾時重試');
 };
-tests['同目標的舊事件先到、別頁舊事件後到，仍停在最後選的頁'] = async () => {
+tests['同目標的舊通知先到，不算到達'] = async () => {
   const t = await shop();
   await t.bar('orders'); await t.bar('admin'); await t.bar('orders');
-  await t.emit(ORDERS); await t.emit(ADMIN);
-  same(await t.goTos(), [ORDERS, ADMIN, ORDERS, ORDERS], '被舊事件蓋掉要切回來');
-  await t.emit(ORDERS); await t.skip(4000);
-  await t.emit(ADMIN); await t.skip(20000); // 之後是使用者自己點的，不可以拉回去
+  await t.emit(ORDERS); await t.load(ADMIN); // 舊通知說到了，實際載入的卻是別頁
+  await t.skip(16000);
+  same(await t.goTos(), [ORDERS, ADMIN, ORDERS, ORDERS], '沒真的到就重試');
+  await t.load(ORDERS); await t.load(ADMIN); await t.skip(40000); // 到了之後是使用者自己點的，不可以拉回去
   same((await t.goTos()).length, 4, '不干擾之後的操作');
+};
+tests['頁面沒回應時的假通知，不會取消重試'] = async () => {
+  const t = await shop();
+  await t.load('/checkout/order-received/51/');
+  await t.bar('orders'); await t.emit(ORDERS); // 其實還停在訂單完成頁
+  await t.skip(16000);
+  same(await t.goTos(), [ORDERS, ORDERS], '15 秒後要重試');
+  await t.skip(16000);
+  match(await t.msg(), /再按一次/, '還是沒到要說');
+};
+tests['已在該頁再按一次，不重載也不誤報'] = async () => {
+  const t = await shop();
+  for (const [v, path] of [['shop', '/'], ['admin', ADMIN]]) {
+    await t.bar(v); await t.load(path);
+    const n = (await t.goTos()).length;
+    await t.bar(v); await t.load(path); await t.skip(40000);
+    same([(await t.goTos()).length, await t.msg()], [n + 1, ''], v);
+  }
 };
 tests['只有參數相同的別頁不算到達'] = async () => {
   const t = await shop();
-  await t.bar('admin'); await t.emit('/?tab=rytools'); await t.skip(16000);
+  await t.bar('admin'); await t.load('/?tab=rytools'); await t.skip(16000);
   same(await t.goTos(), [ADMIN, ADMIN], 'RY Tools 設定');
-  await t.bar('orders'); await t.emit('/?s=test&post_type=shop_order'); await t.skip(16000);
+  await t.bar('orders'); await t.load('/?s=test&post_type=shop_order'); await t.skip(16000);
   same((await t.goTos()).slice(2), [ORDERS, ORDERS], '訂單');
 };
 tests['失敗的舊啟動恢復後，不會碰重試的新畫面'] = async () => {
@@ -86,13 +115,13 @@ tests['失敗的舊啟動恢復後，不會碰重試的新畫面'] = async () =>
 };
 tests['搜尋結果頁按逛商店會回首頁'] = async () => {
   const t = await shop();
-  await t.emit('/?s=%E5%8F%B0%E5%8D%97&post_type=product');
+  await t.load('/?s=%E5%8F%B0%E5%8D%97&post_type=product');
   await t.home('shop');
   same(await t.goTos(), ['/'], '切頁');
 };
 tests['訂單編輯頁按看店家後台會回列表'] = async () => {
   const t = await shop();
-  await t.emit('/wp-admin/admin.php?page=wc-orders&action=edit&id=1');
+  await t.load('/wp-admin/admin.php?page=wc-orders&action=edit&id=1');
   await t.home('orders');
   same(await t.goTos(), [ORDERS], '切頁');
 };
@@ -104,19 +133,19 @@ tests['停在商店首頁時不重載'] = async () => {
 tests['舊事件不消耗重試，逾時才重試'] = async () => {
   const t = await shop();
   await t.bar('admin');
-  await t.emit('/checkout/'); await t.emit('/checkout/order-received/1/');
+  await t.load('/checkout/'); await t.load('/checkout/order-received/1/');
   same(await t.goTos(), [ADMIN], '舊事件後');
   await t.skip(16000);
   same(await t.goTos(), [ADMIN, ADMIN], '15 秒後');
   same(await t.msg(), '', '重試中不報錯');
   await t.skip(16000);
   match(await t.msg(), /再按一次/, '兩次都沒到要說');
-  await t.emit(ADMIN);
+  await t.load(ADMIN);
   same(await t.msg(), '', '晚到也要收起錯誤');
 };
 tests['到達後不再重試'] = async () => {
   const t = await shop();
-  await t.bar('orders'); await t.emit('/wp-admin/edit.php?post_type=shop_order');
+  await t.bar('orders'); await t.load('/wp-admin/edit.php?post_type=shop_order');
   await t.skip(60000);
   same(await t.goTos(), [ORDERS], '切頁');
 };

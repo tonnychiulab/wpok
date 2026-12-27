@@ -110,7 +110,7 @@ a{color:#8f2f21}
 <p data-list>商店裡：<a href="https://wordpress.org/">WordPress</a>、<a href="https://github.com/WordPress/wordpress-playground">WordPress Playground</a>、<a href="https://github.com/woocommerce/woocommerce">WooCommerce</a>、<a href="https://tw.wordpress.org/plugins/ry-woocommerce-tools/">RY Tools</a>、<a href="https://www.php.net/">PHP</a>、<a href="https://sqlite.org/">SQLite</a>、<a href="https://github.com/WordPress/sqlite-database-integration">SQLite Database Integration</a>、<a href="https://emscripten.org/">Emscripten</a>、<a href="https://github.com/rsms/inter">Inter 字型</a>。</p>
 <p data-list>工具箱：<a href="https://nodejs.org/">Node.js</a>、<a href="https://www.python.org/">Python</a>、<a href="https://playwright.dev/">Playwright</a>、<a href="https://github.com/cloudflare/workers-sdk">Wrangler</a>。</p>
 <p>感謝<a href="https://translate.wordpress.org/locale/zh-tw/">台灣翻譯志工</a>的正體中文。<br>也謝謝寫程式、回報、辦小聚的人。</p>
-<p class="ver"><a href="https://github.com/tonnychiulab/wpok">v1.0.0・原始碼，攤開給你看</a></p>
+<p class="ver"><a href="https://github.com/tonnychiulab/wpok">v1.0.1・原始碼，攤開給你看</a></p>
 </footer>
 </main>
 <div id="stage" inert>
@@ -143,37 +143,32 @@ const at = (target, path) => ARRIVED[target](new URL(path, 'http://shop'));
 const blank = $('#wp').cloneNode();
 let boot, client, view = 'shop', current = '/', pending;
 
-// 新要求直接取代前一個；別頁的事件不算數，15 秒沒到才再切一次，再沒到就明說
-// old：被取代、但事件可能晚到的目的地；到達後 3 秒內若被它們蓋掉，就再切回來
-function go(target, tries = 2, old = new Set(pending && [...pending.old, pending.target])) {
+// 新要求直接取代前一個；15 秒沒到才再切一次，再沒到就明說。
+// 官方的換頁通知不能當作到達：網址沒變就不通知，頁面忙到沒回應時又會先報要去的網址。
+// 所以要等 goTo() 回報載入完成，再核對實際網址；若載入的是別頁，之後的通知才算數
+function go(target, tries = 2) {
   clearTimeout(pending?.timer);
-  old.delete(target);
   $('#wait').hidden = true;
-  const mine = pending = { target, old };
+  const mine = pending = { target };
   mine.timer = setTimeout(() => {
-    if (tries > 1) return go(target, tries - 1, old);
+    if (tries > 1) return go(target, tries - 1);
     mine.failed = true;
     $('#prog').hidden = true;
     $('#msg').textContent = '沒切過去，上面再按一次。';
     $('#wait').hidden = false;
   }, 15000);
-  client.goTo(VIEWS[target]).catch(console.error); // 失敗就等逾時重試
+  client.goTo(VIEWS[target]).then(() => client.getCurrentURL()).then(path => {
+    if (pending !== mine) return;
+    mine.loaded = true;
+    arrive(path);
+  }).catch(console.error); // 失敗就等逾時重試
 }
 function arrive(path) {
   current = path;
-  const p = pending;
-  if (!p) return;
-  if (at(p.target, path)) {
-    clearTimeout(p.timer);
-    $('#wait').hidden = true;
-    p.arrived = true;
-    p.failed = false;
-    if (p.old.size) p.timer = setTimeout(() => { pending = undefined; }, 3000);
-    else pending = undefined;
-    return;
-  }
-  const late = p.arrived && [...p.old].find(t => at(t, path));
-  if (late) { p.old.delete(late); go(p.target, 2, p.old); }
+  if (!pending?.loaded || !at(pending.target, path)) return;
+  clearTimeout(pending.timer);
+  pending = undefined;
+  $('#wait').hidden = true;
 }
 
 // 只顯示真的進度；WordPress 引擎的下載量讀不到，就用來回動畫加秒數，不假裝有百分比

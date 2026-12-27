@@ -19,4 +19,4 @@ kill -0 "$server" # 連接埠被占用就停，避免測到別的伺服器
 node tests/regression.mjs http://localhost:8787/ 1
 wrangler deploy "$@"
 # 記下上線的是哪一包，下次打包會保留它
-case " $* " in *" --dry-run "*) ;; *) node -p 'JSON.parse(fs.readFileSync("dist/manifest.json")).zip' > dist/deployed ;; esac
+case " $* " in *" --dry-run "*) ;; *) node -p 'JSON.parse(fs.readFileSync(".site/dist/manifest.json")).zip' > dist/deployed ;; esac
