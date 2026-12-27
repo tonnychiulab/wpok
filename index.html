@@ -2,6 +2,7 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
+<script>if (location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname)) location.protocol = 'https:'; // Playground 需要 HTTPS</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>阿伯源味｜WP OK 立即開店</title>
 <meta name="description" content="阿伯用開源的 WordPress 與 RY Tools，開一間台南特產小店給你逛。原始碼的源，分享的味。">
@@ -34,6 +35,7 @@ button{font:inherit;cursor:pointer}
 .art{display:grid;grid-template-columns:repeat(8,1fr);gap:.4rem;margin:1.5rem 0}
 .art img{width:100%;height:auto;aspect-ratio:1;border-radius:.5rem;display:block}
 #state{margin:0}
+.short{white-space:nowrap;padding-left:1.4rem}
 .alive{margin:2.5rem 0;text-align:center;line-height:1.6;text-wrap:balance}
 .alive strong{display:block;font-size:1.35rem;color:var(--red)}
 .alive span{color:#6b574a}
@@ -70,11 +72,11 @@ button{font:inherit;cursor:pointer}
 <li>首次使用約下載 55 MB。用手機或行動網路時，按下按鈕才會開始下載。</li>
 </ul>
 <h2>為什麼選 RY Tools</h2>
-<ul>
-<li><strong>專注台灣</strong>：一個外掛支援綠界、藍新、速買配與統一金流（PAYUNi），前三家也有物流模組。</li>
-<li><strong>懂台灣人的填寫習慣</strong>：內建「姓在前」「郵遞區號與縣市在前」「隱藏國家欄」，打開就能用。</li>
-<li><strong>有人用，也持續維護</strong>：WordPress.org 顯示 4,000+ 安裝，2026-12-02 更新。</li>
-<li><strong>跟得上新版</strong>：實測可搭配 WordPress 7.2、PHP 8.5、WooCommerce 11.4.1，貨到付款下單正常。</li>
+<ul class="short">
+<li><strong>專注台灣</strong>：四家金流，一個外掛</li>
+<li><strong>懂台灣人</strong>：姓在前，郵遞區號也在前</li>
+<li><strong>有人用</strong>：4,000+ 安裝，持續更新</li>
+<li><strong>跟得上</strong>：WP 7.2、PHP 8.5 實測過</li>
 </ul>
 <p>也要老實說：我在 2026.12.2 版的程式裡沒找到對 WooCommerce 區塊結帳的支援，所以這裡用傳統結帳頁；真實刷卡與超商取貨我還沒測過。</p>
 <p><small>資料來源：<a href="https://tw.wordpress.org/plugins/ry-woocommerce-tools/">WordPress.org 外掛頁</a>、外掛原始碼與本站實測，2026-12-27 查詢。</small></p>
