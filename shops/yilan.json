@@ -1,0 +1,25 @@
+{
+  "name": "宜蘭阿媽的店（示範商店）",
+  "tagline": "阿媽種蔥也做餅，宜蘭好味",
+  "headline": "宜蘭阿媽開店，蔥很大把",
+  "bar": "宜蘭阿媽 示範商店",
+  "hello": "過完隧道，阿媽就在門口。",
+  "ready": "開好了，蔥多送你一把！",
+  "postcode": "260",
+  "city": "宜蘭縣宜蘭市",
+  "address": "示範路 28 號",
+  "catalog": {
+    "阿媽的菜園": [
+      {"name": "三星蔥 2 斤", "sku": "IL-ONION-01", "price": 220, "desc": "蔥白長長的，煎蛋最香。", "weight": "1.3"},
+      {"name": "三星上將梨 6 入", "sku": "IL-FRUIT-01", "price": 620, "desc": "名字很威風，吃起來很溫柔。", "weight": "2.8"},
+      {"name": "金棗蜜餞 1 罐", "sku": "IL-FRUIT-02", "price": 180, "desc": "酸酸甜甜，皮也可以吃。", "weight": "0.4"},
+      {"name": "鴨賞 1 包", "sku": "IL-DUCK-01", "price": 320, "desc": "切薄薄，拌蒜苗。", "weight": "0.4"}
+    ],
+    "點心與木屐": [
+      {"name": "宜蘭牛舌餅 1 包", "sku": "IL-CAKE-01", "price": 100, "desc": "又長又薄，咬下去喀滋喀滋。", "weight": "0.3"},
+      {"name": "蔥花生糖 1 包", "sku": "IL-CANDY-01", "price": 160, "desc": "糖裡有蔥，阿媽沒有騙你。", "weight": "0.4"},
+      {"name": "蘇澳羊羹 1 盒", "sku": "IL-JELLY-01", "price": 200, "desc": "冷泉做的，跟羊沒關係。", "weight": "0.6"},
+      {"name": "白米木屐 1 雙", "sku": "IL-CLOG-01", "price": 690, "desc": "走路叩叩叩，小孩都知道你來了。", "weight": "0.8"}
+    ]
+  }
+}

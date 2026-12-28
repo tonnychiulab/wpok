@@ -1,0 +1,25 @@
+{
+  "name": "基隆叔叔的店（示範商店）",
+  "tagline": "叔叔雨天照開，海味不打烊",
+  "headline": "基隆叔叔開店，雨天照賣",
+  "bar": "基隆叔叔 示範商店",
+  "hello": "又下雨了，先進來躲雨。",
+  "ready": "店開了，傘放門口就好！",
+  "postcode": "202",
+  "city": "基隆市中正區",
+  "address": "示範路 24 號",
+  "catalog": {
+    "叔叔的下酒菜": [
+      {"name": "炭烤吉古拉 10 支", "sku": "KL-FISH-01", "price": 260, "desc": "手工烤的，涼了當零嘴。", "weight": "0.6"},
+      {"name": "鎖管醬 1 罐", "sku": "KL-SQUID-01", "price": 320, "desc": "配稀飯，一匙就夠鹹。", "weight": "0.4"},
+      {"name": "海藻水餃 30 粒", "sku": "KL-DUMP-01", "price": 240, "desc": "和平島的味道，皮是綠的。", "weight": "0.8"},
+      {"name": "乾石花菜 1 包", "sku": "KL-WEED-01", "price": 280, "desc": "（海藻）熬一鍋，放涼就變凍。", "weight": "0.2"}
+    ],
+    "點心攤": [
+      {"name": "芋泥球 6 入", "sku": "KL-TARO-01", "price": 210, "desc": "芋泥塞滿滿，一顆就有飽。", "weight": "0.6"},
+      {"name": "咖哩酥 6 入", "sku": "KL-CAKE-01", "price": 240, "desc": "鹹的，叔叔早餐也吃。", "weight": "0.5"},
+      {"name": "花生米香 1 包", "sku": "KL-RICE-01", "price": 100, "desc": "以前要摀耳朵等它爆。", "weight": "0.3"},
+      {"name": "蔴粩 1 盒", "sku": "KL-CAKE-02", "price": 180, "desc": "外面沾滿料，裡面空空的。", "weight": "0.4"}
+    ]
+  }
+}

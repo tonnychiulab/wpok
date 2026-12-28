@@ -270,7 +270,7 @@ tests['選店：停在目前的地區，換地區只列那區的店'] = async ()
   await t.page.waitForTimeout(100);
   same((await look(t)).slice(0, 2), ['離島', '澎湖阿姨'], '澎湖店');
   await t.page.locator('#areas button', { hasText: '東部' }).click();
-  same(await look(t), ['東部', '澎湖阿姨', ['./?shop=hualien', './?shop=taitung']], '換到東部');
+  same(await look(t), ['東部', '澎湖阿姨', ['./?shop=yilan', './?shop=hualien', './?shop=taitung']], '換到東部');
   await Promise.all([t.page.waitForRequest(r => r.url() === URL_ + '?shop=hualien', { timeout: 5000 }), t.page.locator('.shops a', { hasText: '花蓮' }).click({ noWaitAfter: true })]);
 };
 
