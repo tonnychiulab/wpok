@@ -112,8 +112,8 @@ for (let n = 1; n <= rounds; n++) {
     await page.locator('.go').nth(1).click();
     await page.waitForTimeout(4000);
     await until('以最後一次選擇為準', () => /shop_order|wc-orders/.test(location.href) && !!document.querySelector('.wp-list-table'));
-    // 搜尋結果頁也算離開首頁，按「逛商店」要回得去
-    await visit('/?s=' + encodeURIComponent(GOODS[0].name.slice(0, 2)) + '&post_type=product');
+    // 搜尋結果頁也算離開首頁，按「逛商店」要回得去。搜尋字要符合多樣商品，只有一樣時 WooCommerce 會直接跳到商品頁
+    await visit('/?s=' + encodeURIComponent('示範商品') + '&post_type=product');
     await until('搜尋結果', () => /[?&]s=/.test(location.search) && document.readyState === 'complete');
     await page.locator('#back').click();
     await page.locator('.go').first().click();
