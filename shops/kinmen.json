@@ -1,0 +1,25 @@
+{
+  "name": "金門阿公的店（示範商店）",
+  "tagline": "阿公話少，東西實在",
+  "headline": "金門阿公開店，貨都實在",
+  "bar": "金門阿公 示範商店",
+  "hello": "兩步。按下去就好。",
+  "ready": "開了。進來看。",
+  "postcode": "893",
+  "city": "金門縣金城鎮",
+  "address": "示範路 23 號",
+  "catalog": {
+    "金門茶點": [
+      {"name": "金門貢糖 2 盒", "sku": "KM-CANDY-01", "price": 280, "desc": "花生做的。酥。", "weight": "0.6"},
+      {"name": "閩式燒餅 8 入", "sku": "KM-BREAD-01", "price": 200, "desc": "烤的。趁早吃。", "weight": "0.5"},
+      {"name": "金門麻花捲 1 包", "sku": "KM-TWIST-01", "price": 180, "desc": "手工捲的。脆。", "weight": "0.4"},
+      {"name": "金門牛肉乾 1 包", "sku": "KM-BEEF-01", "price": 350, "desc": "有嚼勁。牙要好。", "weight": "0.3"}
+    ],
+    "廚房與擺飾": [
+      {"name": "金門麵線 3 包", "sku": "KM-NOODLE-01", "price": 240, "desc": "風吹日曬。煮了就懂。", "weight": "0.9"},
+      {"name": "金門高粱醋 1 瓶", "sku": "KM-VINEGAR-01", "price": 300, "desc": "是醋，不是酒。", "weight": "0.9"},
+      {"name": "金門鋼刀 1 把", "sku": "KM-KNIFE-01", "price": 980, "desc": "耐用。小心手。", "weight": "0.8"},
+      {"name": "風獅爺小擺飾", "sku": "KM-LION-01", "price": 420, "desc": "金門村口常見。放桌上。", "weight": "0.5"}
+    ]
+  }
+}

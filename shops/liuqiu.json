@@ -1,0 +1,25 @@
+{
+  "name": "小琉球伯母的店（示範商店）",
+  "tagline": "伯母顧店，零嘴管夠",
+  "headline": "小琉球伯母開店，零嘴管夠",
+  "bar": "小琉球伯母 示範商店",
+  "hello": "坐啦坐啦，兩步就好。",
+  "ready": "開了開了，快來試吃！",
+  "postcode": "929",
+  "city": "屏東縣琉球鄉",
+  "address": "示範路 29 號",
+  "catalog": {
+    "伯母的零嘴": [
+      {"name": "小琉球麻花捲 2 包", "sku": "LQ-TWIST-01", "price": 200, "desc": "伯母說買兩包，一包路上就吃完了。", "weight": "0.5"},
+      {"name": "米麻花 1 包", "sku": "LQ-TWIST-02", "price": 150, "desc": "用米做的，脆脆的。", "weight": "0.2"},
+      {"name": "小琉球番薯糖 1 包", "sku": "LQ-CANDY-01", "price": 160, "desc": "番薯裹糖，黏牙也甘願。", "weight": "0.4"},
+      {"name": "鬼頭刀魚酥條 1 包", "sku": "LQ-FISH-01", "price": 180, "desc": "名字很兇，吃起來很乖。", "weight": "0.2"}
+    ],
+    "伯母的冰箱": [
+      {"name": "琉球香腸 1 斤", "sku": "LQ-SAUSAGE-01", "price": 320, "desc": "小火慢慢煎，不要一直翻。", "weight": "0.6"},
+      {"name": "海味 XO 醬 1 罐", "sku": "LQ-XO-01", "price": 380, "desc": "冰箱有這罐，晚餐不用煩惱。", "weight": "0.4"},
+      {"name": "飛魚卵泡菜 1 罐", "sku": "LQ-KIMCHI-01", "price": 280, "desc": "黃金泡菜加飛魚卵，啵啵脆。", "weight": "0.6"},
+      {"name": "烏魚子 1 片", "sku": "LQ-ROE-01", "price": 880, "desc": "切薄一點，伯母會心疼。", "weight": "0.2"}
+    ]
+  }
+}

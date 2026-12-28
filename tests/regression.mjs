@@ -137,7 +137,7 @@ for (let n = 1; n <= rounds; n++) {
   if (sec) times.push(sec);
   if (bad.length) failed++;
   done++;
-  console.log(`第 ${n} 次 ${bad.length ? '失敗：' + bad.join('；') : '通過'}，開店 ${sec ?? '-'} 秒`);
+  console.log(`${slug} 第 ${n} 次 ${bad.length ? '失敗：' + bad.join('；') : '通過'}，開店 ${sec ?? '-'} 秒`);
   await context.close();
 }
 await browser.close();

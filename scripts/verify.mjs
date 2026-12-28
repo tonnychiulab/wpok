@@ -14,11 +14,13 @@ const zips = [m.zip, m.previous, m.base?.zip, m.base?.previous].filter(Boolean);
 const want = ['_headers', 'index.html', 'assets/og.png', 'dist/manifest.json', ...products.map(f => 'assets/products/' + f), ...shops.map(f => 'shops/' + f), ...zips.map(f => 'dist/' + f)].sort();
 const got = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(e => !e.isDirectory()).map(e => join(e.parentPath, e.name).slice(join(dir, '/').length)).sort();
 if (!m.base?.zip) bad.push('清單裡沒有共用底包');
-const skus = [];
+const skus = [], home = readFileSync(join(dir, 'index.html'), 'utf8');
 for (const f of shops) {
   const shop = JSON.parse(readFileSync(new URL('../shops/' + f, import.meta.url))), list = Object.values(shop.catalog).flat(), count = f === 'tainan.json' ? 18 : 8;
   if (list.length !== count) bad.push(`${f} 有 ${list.length} 樣商品，應為 ${count} 樣`);
   for (const k of ['name', 'tagline', 'headline', 'bar', 'postcode', 'city', 'address']) if (!shop[k]) bad.push(`${f} 缺少 ${k}`);
+  const slug = f.slice(0, -5);
+  if (slug !== 'tainan' && (!shop.hello || !shop.ready || !home.includes(`href="./?shop=${slug}"`))) bad.push(`${f} 缺少招呼語，或首頁沒有連結`);
   for (const p of list) if (!p.name || !p.sku || !p.desc || !p.weight || !(p.price > 0)) bad.push(`${f} 商品資料不全：${p.sku}`);
   skus.push(...list.map(p => p.sku + '.webp'));
 }
@@ -36,6 +38,6 @@ for (const zip of zips) {
     if (now && (packed.length !== now.size || raw.length !== now.bytes)) bad.push(zip + ' 大小與清單不符');
   } catch (e) { bad.push(`${zip} 讀不出來：${e.message}`); }
 }
-if (m.source !== sourceHash()) bad.push('商店包不是由目前的原始檔打包，請先跑 scripts/build.sh');
+if (m.source !== sourceHash('tainan') || m.base?.source !== sourceHash('base')) bad.push('商店包不是由目前的原始檔打包，請先跑 scripts/build.sh');
 if (bad.length) { console.error('部署檢查失敗：\n' + bad.join('\n')); process.exit(1); }
 console.log(`部署檢查通過：${got.length} 個檔案，${m.zip}`);

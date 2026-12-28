@@ -23,7 +23,7 @@ for (const width of [320, 360, 390, 768, 1280]) {
     [...box.children].forEach((p, i) => { p.textContent = live[i]; });
     document.body.append(box);
     const out = [];
-    for (const el of [...document.querySelectorAll('#home :is(h1,h2,p,li,small,.go span,.alive span,[data-list] a)'), ...box.children]) {
+    for (const el of [...document.querySelectorAll('#home :is(h1,h2,p,li,small,.shops a,.go span,.alive span,[data-list] a)'), ...box.children]) {
       if (el.matches('[data-list]')) continue;
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const tops = [];
@@ -56,7 +56,7 @@ for (const width of [320, 360, 390, 768, 1280]) {
     for (const el of document.querySelectorAll('#bar b, #bar button')) if (rows(el) > 1) out.push('#bar ' + el.textContent);
     if (document.documentElement.scrollWidth > innerWidth) out.push('（頁面左右溢出）');
     return [...new Set(out)];
-  }, { live, shops: shops.map(s => ({ h1: s.headline, '#bar b': s.bar })) });
+  }, { live, shops: shops.map(s => ({ h1: s.headline, '#bar b': s.bar, '#state': s.hello, '#msg': s.ready })) });
   bad += found.length;
   console.log(width, found.length ? '換行：' + found.join(' | ') : '通過');
   await page.close();

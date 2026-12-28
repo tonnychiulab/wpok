@@ -43,6 +43,10 @@ footer h2{font-size:1.15rem}
 .ver a{color:#6b574a;text-decoration:none}
 .ver a:hover{text-decoration:underline}
 a{color:#8f2f21}
+.shops{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.shops a{padding:.35rem .8rem;border:1px solid #cdb99e;border-radius:2rem;background:#fff;color:var(--ink);text-decoration:none;white-space:nowrap}
+.shops a:hover{border-color:var(--red)}
+.shops a[aria-current]{background:var(--ink);border-color:var(--ink);color:#fff}
 .short{padding-left:1.4rem}
 [data-list] a{white-space:nowrap}
 .alive{margin:2.5rem 0;text-align:center;line-height:1.6;text-wrap:balance}
@@ -68,6 +72,15 @@ a{color:#8f2f21}
 <main id="home">
 <h1>台南好味道，開一間給你逛</h1>
 <p>免安裝、免註冊，點一下就開店。</p>
+<nav class="shops" aria-label="換一間店">
+<a href="./">台南阿伯</a>
+<a href="./?shop=penghu">澎湖阿姨</a>
+<a href="./?shop=kinmen">金門阿公</a>
+<a href="./?shop=matsu">馬祖阿媽</a>
+<a href="./?shop=ludao">綠島叔叔</a>
+<a href="./?shop=lanyu">蘭嶼阿伯</a>
+<a href="./?shop=liuqiu">小琉球伯母</a>
+</nav>
 <button class="go" data-view="shop"><b class="n">1</b><span>逛商店並下單<small>用貨到付款完成一張訂單</small></span></button>
 <button class="go" data-view="orders"><b class="n">2</b><span>看店家後台<small>換你當老闆，訂單都在這</small></span></button>
 <p id="state" role="status">乖，兩步就好，不用等阿伯數到 3。</p>
@@ -139,7 +152,13 @@ function decorate(skus) {
   $('#art').classList.toggle('eight', skus.length === 8);
   $('#wait .art').innerHTML = pics(skus.slice(0, 8));
 }
+const mark = path => { for (const a of document.querySelectorAll('.shops a')) a.getAttribute('href') === path ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); };
+mark('./');
+let ready = '店開了，快按 1，別等阿伯數到 3！';
 function dress(shop) {
+  mark('./?shop=' + SLUG);
+  if (!boot) $('#state').textContent = shop.hello;
+  ready = shop.ready;
   $('h1').textContent = shop.headline;
   $('#bar b').textContent = shop.bar;
   decorate(goods(shop));
@@ -280,7 +299,7 @@ async function start(ctl) {
   } finally { clearTimeout(total); }
   performance.mark('shop-ready');
   document.documentElement.dataset.ready = '1';
-  $('#state').textContent = '店開了，快按 1，別等阿伯數到 3！';
+  $('#state').textContent = ready;
   $('#wait').hidden = true;
 }
 

@@ -189,7 +189,7 @@ tests['引擎卡住 5 分鐘會報錯，再按可重開'] = async () => {
   await t.press('.go[data-view=shop]'); await t.ready();
 };
 
-const DEMO = { name: '測', headline: '別間店', bar: '別間', catalog: { a: [{ sku: 'XX-01' }] } };
+const DEMO = { name: '測', headline: '別間店', bar: '別間', hello: '你好', ready: '開了', catalog: { a: [{ sku: 'XX-01' }] } };
 const title = t => t.page.evaluate(() => [document.querySelector('h1').textContent, document.querySelector('#bar b').textContent]);
 tests['開別間店用共用底包，並擺上自己的商品'] = async () => {
   const t = await shop({ query: '?shop=demo', shop: r => r.fulfill({ json: DEMO }) });

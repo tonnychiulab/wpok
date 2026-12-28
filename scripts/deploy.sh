@@ -17,8 +17,8 @@ python3 scripts/serve.py .site >/dev/null 2>&1 & server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 sleep 1
 kill -0 "$server" # 連接埠被占用就停，避免測到別的伺服器
-node tests/regression.mjs http://localhost:8787/ 1
-node tests/regression.mjs "http://localhost:8787/?shop=demo" 1 # 本機才有的測試店，驗證共用底包
+# 每間店都測一次，同時跑三間
+for f in shops/*.json; do basename "$f" .json; done | xargs -P 3 -I{} node tests/regression.mjs "http://localhost:8787/?shop={}" 1
 node tests/shipping.mjs
 wrangler deploy "$@"
 # 記下上線的是哪一包，下次打包會保留它
