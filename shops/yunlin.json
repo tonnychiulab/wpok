@@ -1,0 +1,25 @@
+{
+  "name": "雲林阿伯的店（示範商店）",
+  "tagline": "阿伯顧田也顧店，雲林好東西",
+  "headline": "雲林阿伯開店，有土才有財",
+  "bar": "雲林阿伯 示範商店",
+  "hello": "阿伯剛從田裡回來，等等。",
+  "ready": "店開了，鞋子不用脫啦！",
+  "postcode": "640",
+  "city": "雲林縣斗六市",
+  "address": "示範路 45 號",
+  "catalog": {
+    "灶腳的寶": [
+      {"name": "西螺醬油 1 瓶", "sku": "YL-SOY-01", "price": 220, "desc": "黑豆慢慢釀，急不得。", "weight": "1.0"},
+      {"name": "西螺米 2kg", "sku": "YL-RICE-01", "price": 260, "desc": "濁水溪的水，養出來的米。", "weight": "2.1"},
+      {"name": "大埤酸菜 1 包", "sku": "YL-PICKLE-01", "price": 90, "desc": "配刈包、煮鴨湯，都靠它。", "weight": "0.6"},
+      {"name": "北港花生 1 包", "sku": "YL-PEANUT-01", "price": 150, "desc": "土豆一粒一粒剝，一個下午就過去了。", "weight": "0.6"}
+    ],
+    "泡茶與手藝": [
+      {"name": "古坑咖啡 半磅", "sku": "YL-COFFEE-01", "price": 550, "desc": "阿伯本來只喝茶，現在兩樣都喝。", "weight": "0.3"},
+      {"name": "西螺麥芽酥 1 包", "sku": "YL-CAKE-01", "price": 180, "desc": "有花生香，假牙要黏好。", "weight": "0.4"},
+      {"name": "布袋戲偶 1 尊", "sku": "YL-PUPPET-01", "price": 950, "desc": "手伸進去，就是一代大俠。", "weight": "0.5"},
+      {"name": "虎尾毛巾 3 條", "sku": "YL-TOWEL-01", "price": 240, "desc": "台灣織的，越洗越順手。", "weight": "0.3"}
+    ]
+  }
+}

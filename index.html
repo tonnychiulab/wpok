@@ -106,7 +106,15 @@ a{color:#8f2f21}
 </div>
 <div data-area="南部">
 <a href="./">台南阿伯</a>
+<a href="./?shop=chiayi">嘉義縣叔叔</a>
+<a href="./?shop=chiayi-city">嘉義市伯母</a>
+<a href="./?shop=kaohsiung">高雄阿姨</a>
 <a href="./?shop=pingtung">屏東阿媽</a>
+</div>
+<div data-area="中部">
+<a href="./?shop=changhua">彰化嬸嬸</a>
+<a href="./?shop=nantou">南投阿公</a>
+<a href="./?shop=yunlin">雲林阿伯</a>
 </div>
 </nav>
 <button class="go" data-view="shop"><b class="n">1</b><span>逛商店並下單<small>用貨到付款完成一張訂單</small></span></button>
@@ -170,7 +178,7 @@ const VIEWS = {
   admin: '/wp-admin/admin.php?page=wc-settings&tab=rytools',
 };
 const SLUG = new URLSearchParams(location.search).get('shop') ?? ''; // ?shop=縣市 開別間店，資料在 shops/；沒這間就開台南店
-const OTHER = /^[a-z]+$/.test(SLUG) && SLUG !== 'tainan' ? `shops/${SLUG}.json` : '';
+const OTHER = /^[a-z-]+$/.test(SLUG) && SLUG !== 'tainan' ? `shops/${SLUG}.json` : '';
 const ART = ['CAKE-01','CAKE-02','SNACK-01','SNACK-02','PUDDING-01','SNACK-03','FRUIT-01','FRUIT-02','FRUIT-03','FARM-01','FARM-02','NOODLE-01','FISH-01','OIL-01','SALT-01','COFFEE-01','BAG-01','BAG-02'].map(a => 'TN-' + a);
 const goods = shop => Object.values(shop.catalog).flat().map(p => p.sku);
 const picture = sku => `assets/products/${sku}.webp`;
