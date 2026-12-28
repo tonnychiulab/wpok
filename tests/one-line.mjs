@@ -51,8 +51,8 @@ for (const width of [320, 360, 390, 768, 1280]) {
     // 型錄：每樣商品的名稱與價格各占一行
     const wait = document.querySelector('#wait'), list = document.querySelector('#menu');
     wait.classList.add('menu');
-    document.querySelector('#enter').hidden = false;
-    for (const el of document.querySelectorAll('#wait .hint, #enter')) if (rows(el) > 1) out.push('型錄 ' + el.textContent);
+    for (const b of document.querySelectorAll('#enter, #again')) b.hidden = false;
+    for (const el of document.querySelectorAll('#wait .hint, #enter, #again')) if (rows(el) > 1) out.push('型錄 ' + el.textContent);
     for (const [name, price] of shops.flatMap(s => s.menu)) {
       list.innerHTML = `<li><img width="600" height="600"><span>${name}<b>NT$${price}</b></span></li>`;
       const span = list.querySelector('span');
@@ -65,7 +65,7 @@ for (const width of [320, 360, 390, 768, 1280]) {
     if (top.width < wait.clientWidth - 40 || top.top > area.top + 1) out.push('（型錄進度列沒撐滿或沒靠上）');
     list.replaceChildren();
     wait.classList.remove('menu');
-    document.querySelector('#enter').hidden = true;
+    for (const b of document.querySelectorAll('#enter, #again')) b.hidden = true;
     for (const { menu, ...s } of shops) for (const [spot, text] of Object.entries(s)) {
       const el = document.querySelector(spot), was = el.textContent;
       el.textContent = text;

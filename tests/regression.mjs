@@ -18,7 +18,8 @@ let failed = 0, done = 0;
 for (let n = 1; n <= rounds; n++) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
-  const bad = [], errors = [];
+  const bad = [], errors = [], logs = [];
+  page.on('console', m => { if (m.type() === 'error') logs.push(m.text().slice(0, 300)); });
   let zips = 0;
   const ok = (name, pass, detail = '') => { if (!pass) bad.push(`${name} ${detail}`); };
   context.on('request', r => { if (/tw-(shop|base)\..*\.zip/.test(r.url())) zips++; });
@@ -133,7 +134,10 @@ for (let n = 1; n <= rounds; n++) {
     const plugins = await until('外掛頁', () => { const r = [...document.querySelectorAll('#the-list tr[data-plugin]')].map(e => e.dataset.plugin.split('/')[0]); return r.length && r.sort().join(); });
     ok('只有兩個外掛', plugins === 'ry-woocommerce-tools,woocommerce', plugins);
     ok('無程式錯誤', !errors.length, errors.join(' | '));
-  } catch (e) { bad.push(String(e).slice(0, 250)); }
+  } catch (e) {
+    const where = await page.evaluate(() => ['#msg', '#slow'].map(s => document.querySelector(s).textContent).join(' ')).catch(() => '');
+    bad.push(`${String(e).slice(0, 250)}（畫面：${where}；主控台：${logs.slice(-5).join(' / ')}）`);
+  }
   if (sec) times.push(sec);
   if (bad.length) failed++;
   done++;

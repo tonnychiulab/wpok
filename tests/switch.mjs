@@ -189,6 +189,45 @@ tests['引擎卡住 5 分鐘會報錯，再按可重開'] = async () => {
   await t.press('.go[data-view=shop]'); await t.ready();
 };
 
+const engineOnly = t => t.page.waitForFunction(() => /WordPress/.test(document.querySelector('#msg').textContent), null, { timeout: 5000 }); // 商店包下載完，只剩引擎
+const again = t => t.page.evaluate(() => document.querySelector('#again').checkVisibility());
+tests['30 秒沒進展才給重開，按了就重開並進店'] = async () => {
+  const t = await open({ hang: true, query: '?shop=demo', shop: r => r.fulfill({ json: DEMO }) });
+  await t.press('.go[data-view=shop]'); await engineOnly(t);
+  await t.skip(25000); same(await again(t), false, '25 秒');
+  await t.skip(7000); same([await again(t), await t.page.evaluate(() => fake.starts)], [true, 1], '32 秒：有按鈕，但不自動重開');
+  await t.page.evaluate(() => { fake.hang = false; });
+  await t.page.locator('#again').click(); await t.ready(); await t.page.waitForTimeout(50);
+  same([await t.page.evaluate(() => [fake.starts, fake.frames[1] === document.querySelector('#wp')]), t.zips.length, await seen(t), await again(t)], [[2, true], 2, [false, false, false], false], '重開後直接進店');
+  await t.skip(60000); same(await again(t), false, '之後不再出現');
+};
+tests['出現重開後店自己開了，照常進店'] = async () => {
+  const { t, go } = await waiting();
+  await t.press('.go[data-view=shop]'); await engineOnly(t); await t.skip(35000);
+  same(await again(t), true, '35 秒');
+  go(); await t.ready();
+  same([await again(t), await seen(t), await t.page.evaluate(() => fake.starts)], [false, [false, false, false], 1], '店開了');
+};
+tests['開店失敗也有重開按鈕，看後台的人重開後到後台'] = async () => {
+  const t = await open({ manifest: (r, n) => n === 1 && r.fulfill({ status: 500, body: '' }) });
+  await t.press('.go[data-view=orders]'); await t.page.waitForTimeout(400);
+  match(await t.msg(), /沒開成功/, '訊息'); same(await again(t), true, '按鈕');
+  await t.page.locator('#again').click(); await t.ready(); await t.page.waitForTimeout(50);
+  same([await t.goTos(), await again(t)], [[ORDERS], false], '重開後');
+};
+tests['下載慢但有在動，不給重開'] = async () => {
+  const t = await open({ hang: true });
+  await t.page.evaluate(() => { // 商店包改成一次只送一個位元組
+    const real = window.fetch;
+    window.fetch = (url, o) => String(url).endsWith('.zip') ? Promise.resolve(new Response(new ReadableStream({ start(c) { fake.byte = () => c.enqueue(new Uint8Array(1)); fake.end = () => c.close(); } }))) : real(url, o);
+  });
+  const got = n => t.page.waitForFunction(v => document.querySelector('#prog').value === v, n * 12.5, { timeout: 5000 });
+  await t.press('.go[data-view=shop]'); await t.page.waitForFunction(() => fake.byte, null, { timeout: 5000 });
+  for (const n of [1, 2, 3, 4]) { await t.page.evaluate(() => fake.byte()); await got(n); await t.skip(20000); same(await again(t), false, `第 ${n} 段後 20 秒`); }
+  await t.page.evaluate(() => fake.end()); await engineOnly(t);
+  await t.skip(32000); same(await again(t), true, '下載完後 32 秒沒動靜');
+};
+
 const DEMO = { name: '測', headline: '別間店', bar: '別間', hello: '你好', ready: '開了', catalog: { a: [{ sku: 'XX-01', name: '好東西', price: 1200 }] } };
 const seen = t => t.page.evaluate(() => { const v = s => document.querySelector(s).checkVisibility({ opacityProperty: true }); return [v('#menu'), v('#enter'), v('#wait')]; });
 const waiting = async o => { let go; const sdk = new Promise(r => { go = r; }); const t = await open({ sdk, shop: r => r.fulfill({ json: DEMO }), ...o }); await t.page.waitForTimeout(100); return { t, go }; };

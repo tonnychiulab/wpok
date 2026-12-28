@@ -70,7 +70,7 @@ a{color:#8f2f21}
 #wait progress{width:16rem;accent-color:var(--red)}
 .top{display:grid;justify-items:center}
 #wait .top p{margin:.4rem 0}
-#enter{margin:.4rem 0;padding:.6rem 1.4rem;border:0;border-radius:.6rem;background:var(--red);color:#fff;font-weight:700}
+#enter,#again{margin:.4rem 0;padding:.6rem 1.4rem;border:0;border-radius:.6rem;background:var(--red);color:#fff;font-weight:700}
 #menu,#wait .hint{display:none}
 /* 型錄：開店時先看商品，進度固定在上面 */
 #wait.menu{display:block;place-content:normal;justify-items:normal;overflow-y:auto;padding:0 1rem 1rem}
@@ -139,7 +139,7 @@ a{color:#8f2f21}
 <li>商品虛構，別填真實個資</li>
 <li>別輸入信用卡或金流金鑰</li>
 <li>無法測試真實付款與通知</li>
-<li>首次約 48 MB，22 MB 就能逛</li>
+<li>首次約 22 MB 就能逛</li>
 <li>手機按下按鈕才會下載</li>
 </ul>
 <h2>為什麼選 RY Tools</h2>
@@ -178,7 +178,7 @@ a{color:#8f2f21}
 <div id="bar"><b>府城選物 示範商店</b>
 <button data-view="shop">逛商店</button><button data-view="orders">看訂單</button><button data-view="admin">RY Tools 設定</button><button id="back">回說明</button></div>
 <div id="view"><iframe id="wp" title="示範商店"></iframe>
-<div id="wait"><div class="top"><p class="hint">店正在開，先看型錄</p><p id="msg">正在準備你的商店…</p><progress id="prog" max="100" value="0" aria-label="載入進度"></progress><button id="enter" hidden>店開了，進去買</button><p id="slow"></p></div><div class="art"></div><ul id="menu"></ul></div></div>
+<div id="wait"><div class="top"><p class="hint">店正在開，先看型錄</p><p id="msg">正在準備你的商店…</p><progress id="prog" max="100" value="0" aria-label="載入進度"></progress><button id="enter" hidden>店開了，進去買</button><p id="slow"></p><button id="again" hidden>重開一次</button></div><div class="art"></div><ul id="menu"></ul></div></div>
 </div>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -229,7 +229,7 @@ function list(shop) {
 }
 const menu = () => $('#wait').classList.toggle('menu', !client && view === 'shop' && $('#menu').childElementCount > 0);
 let touched = false; // 正在看型錄的人，店開了也不打斷，讓他自己按進去
-for (const e of ['scroll', 'pointerdown', 'keydown']) $('#wait').addEventListener(e, () => { touched = true; });
+for (const e of ['scroll', 'pointerdown', 'keydown']) $('#wait').addEventListener(e, ev => { if (ev.target !== $('#again')) touched = true; });
 function enter() {
   $('#wait').hidden = true;
   $('#wait').classList.remove('menu');
@@ -298,11 +298,14 @@ function arrive(path) {
 }
 
 // 只顯示真的進度；WordPress 引擎的下載量讀不到，就用來回動畫加秒數，不假裝有百分比
+let moved = 0; // 上次有進展的時間
 function report(value, text) {
+  moved = Date.now();
   if (value === null) $('#prog').removeAttribute('value'); else $('#prog').value = value;
   $('#msg').textContent = text;
 }
 const STALL = 30000, TOTAL = 300000; // 下載停住 30 秒、或開店超過 5 分鐘，就報錯讓人重按
+const QUIET = 30000; // 30 秒沒進展就給「重開一次」。引擎的下載量讀不到，可能只是慢，所以不自動重開，讓客人自己選
 async function download(ctl) {
   let timer;
   const alive = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(Error('download stalled')), STALL); };
@@ -350,6 +353,8 @@ async function engine(iframe, signal) {
       landingPage: '/wp-includes/version.php', // 空白頁：匯入前不浪費時間開預設首頁
       preferredVersions: { php: '8.5', wp: '7.2' },
       features: { networking: true },
+      // 清空補檔清單：不然官方會在背景把 25 MB 靜態檔解壓進 wp-content，撞上匯入就開店失敗。缺的檔案仍會逐一向官方拿
+      steps: [{ step: 'writeFile', path: '/wordpress/wordpress-remote-asset-paths', data: '' }],
     },
   });
   signal.throwIfAborted();
@@ -368,7 +373,14 @@ async function stock(wp, shop, photos) {
     require_once ABSPATH . 'wp-admin/includes/admin.php';
     wp_set_current_user(1);
     require WPMU_PLUGIN_DIR . '/tw-shop/stock.php';
-    echo 'stocked:' . tw_stock_shop('/tmp/shop/shop.json', '/tmp/shop');` });
+    // 八樣商品要查一千多次資料庫：包成一次交易、分類計數最後才算，省約 0.4 秒
+    global $wpdb;
+    wp_defer_term_counting(true);
+    $wpdb->query('START TRANSACTION');
+    $count = tw_stock_shop('/tmp/shop/shop.json', '/tmp/shop');
+    wp_defer_term_counting(false);
+    if ($wpdb->query('COMMIT') === false) throw new RuntimeException('commit: ' . $wpdb->last_error);
+    echo 'stocked:' . $count;` });
   if (!text.endsWith('stocked:' + photos.length)) throw Error('stock: ' + text.slice(-300));
 }
 
@@ -399,20 +411,32 @@ async function start(ctl) {
   } else enter();
 }
 
+let stop; // 放棄這次開店
+$('#again').addEventListener('click', async () => {
+  $('#again').hidden = true;
+  stop();
+  await boot?.catch(() => {}); // 等舊的收拾完再重開
+  show(view);
+});
 function prepare() {
   if (!boot) {
     const since = Date.now(), ctl = new AbortController();
+    stop = () => ctl.abort(Error('reopen'));
+    $('#again').hidden = true;
     report(0, '正在準備你的商店…');
     const timer = setInterval(() => {
       const s = Math.round((Date.now() - since) / 1000);
-      $('#slow').textContent = s < 30 ? `已等 ${s} 秒` : `已等 ${s} 秒，網路慢，先別關掉`;
+      const quiet = Date.now() - moved >= QUIET;
+      $('#again').hidden = !quiet;
+      $('#slow').textContent = quiet ? `已等 ${s} 秒，不想等可重開` : s < 30 ? `已等 ${s} 秒` : `已等 ${s} 秒，網路慢，先別關掉`;
     }, 1000);
-    boot = start(ctl).catch(error => {
+    boot = start(ctl).then(() => { $('#again').hidden = true; }, error => {
       console.error(error);
       ctl.abort(error);
       $('#wp').replaceWith(blank.cloneNode()); // 丟掉卡住的舊引擎，重按才是乾淨的
       boot = undefined;
       $('#msg').textContent = $('#state').textContent = '沒開成功，檢查網路再按一次。';
+      $('#again').hidden = false;
       throw error;
     }).finally(() => { clearInterval(timer); $('#slow').textContent = ''; });
     boot.catch(() => {});
