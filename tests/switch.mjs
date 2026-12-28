@@ -261,6 +261,19 @@ tests['型錄：開店失敗時看得到錯誤，可重按'] = async () => {
   same(await seen(t), [false, false, false], '重開後進店');
 };
 
+tests['選店：停在目前的地區，換地區只列那區的店'] = async () => {
+  const look = t => t.page.evaluate(() => [document.querySelector('#areas [aria-pressed=true]').textContent, document.querySelector('.shops [aria-current]')?.textContent, [...document.querySelectorAll('.shops a')].filter(a => a.checkVisibility()).map(a => a.getAttribute('href'))]);
+  const home = await open({ query: '?shop=nowhere' });
+  const [where, now, links] = await look(home);
+  same([where, now, links.includes('./'), links.includes('./?shop=penghu')], ['南部', '台南阿伯', true, false], '台南店');
+  const t = await open({ query: '?shop=penghu', shop: r => r.fulfill({ json: DEMO }) });
+  await t.page.waitForTimeout(100);
+  same((await look(t)).slice(0, 2), ['離島', '澎湖阿姨'], '澎湖店');
+  await t.page.locator('#areas button', { hasText: '東部' }).click();
+  same(await look(t), ['東部', '澎湖阿姨', ['./?shop=hualien', './?shop=taitung']], '換到東部');
+  await Promise.all([t.page.waitForRequest(r => r.url() === URL_ + '?shop=hualien', { timeout: 5000 }), t.page.locator('.shops a', { hasText: '花蓮' }).click({ noWaitAfter: true })]);
+};
+
 const results = await Promise.all(Object.entries(tests).map(async ([name, run]) => {
   try { await run(); return `通過 ${name}`; } catch (e) { return `失敗 ${name}：${String(e.message).split('\n')[0]}`; }
 }));

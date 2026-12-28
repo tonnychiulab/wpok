@@ -43,7 +43,11 @@ footer h2{font-size:1.15rem}
 .ver a{color:#6b574a;text-decoration:none}
 .ver a:hover{text-decoration:underline}
 a{color:#8f2f21}
-.shops{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.shops{margin:1rem 0}
+#areas{display:flex;margin-bottom:.7rem;border-bottom:2px solid #dccdb8}
+#areas button{flex:0 1 5rem;padding:.4rem 0;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:#6b574a;white-space:nowrap}
+#areas button[aria-pressed=true]{border-color:var(--red);color:var(--ink);font-weight:700}
+.shops [data-area]{display:flex;flex-wrap:wrap;gap:.5rem}
 .shops a{padding:.35rem .8rem;border:1px solid #cdb99e;border-radius:2rem;background:#fff;color:var(--ink);text-decoration:none;white-space:nowrap}
 .shops a:hover{border-color:var(--red)}
 .shops a[aria-current]{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -85,17 +89,25 @@ a{color:#8f2f21}
 <main id="home">
 <h1>台南好味道，開一間給你逛</h1>
 <p>免安裝、免註冊，點一下就開店。</p>
+<!-- 先選地區再選店；地區按鈕由程式依 data-area 產生 -->
 <nav class="shops" aria-label="換一間店">
-<a href="./">台南阿伯</a>
+<div id="areas"></div>
+<div data-area="離島">
 <a href="./?shop=penghu">澎湖阿姨</a>
 <a href="./?shop=kinmen">金門阿公</a>
 <a href="./?shop=matsu">馬祖阿媽</a>
 <a href="./?shop=ludao">綠島叔叔</a>
 <a href="./?shop=lanyu">蘭嶼阿伯</a>
 <a href="./?shop=liuqiu">小琉球伯母</a>
+</div>
+<div data-area="東部">
 <a href="./?shop=hualien">花蓮嬸嬸</a>
 <a href="./?shop=taitung">台東阿公</a>
+</div>
+<div data-area="南部">
+<a href="./">台南阿伯</a>
 <a href="./?shop=pingtung">屏東阿媽</a>
+</div>
 </nav>
 <button class="go" data-view="shop"><b class="n">1</b><span>逛商店並下單<small>用貨到付款完成一張訂單</small></span></button>
 <button class="go" data-view="orders"><b class="n">2</b><span>看店家後台<small>換你當老闆，訂單都在這</small></span></button>
@@ -168,7 +180,19 @@ function decorate(skus) {
   $('#art').classList.toggle('eight', skus.length === 8);
   $('#wait .art').innerHTML = pics(skus.slice(0, 8));
 }
-const mark = path => { for (const a of document.querySelectorAll('.shops a')) a.getAttribute('href') === path ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); };
+const mark = path => { for (const a of document.querySelectorAll('.shops a')) a.getAttribute('href') === path ? (a.setAttribute('aria-current', 'page'), area(a.parentNode.dataset.area)) : a.removeAttribute('aria-current'); };
+// 先選地區，再選店；一進來就停在目前這間店的地區
+const areas = [...document.querySelectorAll('.shops [data-area]')];
+function area(name) {
+  for (const a of areas) a.hidden = a.dataset.area !== name;
+  for (const b of $('#areas').children) b.setAttribute('aria-pressed', b.textContent === name);
+}
+$('#areas').append(...areas.map(a => {
+  const b = document.createElement('button');
+  b.textContent = a.dataset.area;
+  b.addEventListener('click', () => area(b.textContent));
+  return b;
+}));
 mark('./');
 let ready = '店開了，快按 1，別等阿伯數到 3！';
 // 型錄：商店還在開的時候先看得到商品。只給「逛商店」用；店開了就收起來
