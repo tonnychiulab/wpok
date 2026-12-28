@@ -1,0 +1,25 @@
+{
+  "name": "台中阿姨的店（示範商店）",
+  "tagline": "阿姨愛吃甜，也愛請人吃",
+  "headline": "台中阿姨開店，甜到心裡",
+  "bar": "台中阿姨 示範商店",
+  "hello": "來來來，先吃一塊餅！",
+  "ready": "開好囉！餅還酥酥的！",
+  "postcode": "407",
+  "city": "台中市西屯區",
+  "address": "示範路 99 號",
+  "catalog": {
+    "阿姨的甜點桌": [
+      {"name": "太陽餅 10 入", "sku": "TC-CAKE-01", "price": 350, "desc": "掉屑正常，拿盤子接就好。", "weight": "0.6"},
+      {"name": "奶油酥餅 4 入", "sku": "TC-CAKE-02", "price": 280, "desc": "比臉還大，切開大家分。", "weight": "0.7"},
+      {"name": "長崎蛋糕 1 條", "sku": "TC-CAKE-03", "price": 260, "desc": "底下那層糖，阿姨都偷吃。", "weight": "0.6"},
+      {"name": "大甲芋頭 3 斤", "sku": "TC-TARO-01", "price": 240, "desc": "削皮記得戴手套，手會癢。", "weight": "2.0"}
+    ],
+    "山上與田裡": [
+      {"name": "梨山水蜜桃 6 入", "sku": "TC-FRUIT-01", "price": 980, "desc": "輕輕拿，它比阿姨還怕捏。", "weight": "1.8"},
+      {"name": "東勢高接梨 6 入", "sku": "TC-FRUIT-02", "price": 580, "desc": "水多得很，吃的時候彎個腰。", "weight": "2.6"},
+      {"name": "霧峰香米 2kg", "sku": "TC-RICE-01", "price": 250, "desc": "飯鍋一開，隔壁就來敲門。", "weight": "2.1"},
+      {"name": "豐原漆碗 1 個", "sku": "TC-LACQ-01", "price": 850, "desc": "一層一層上漆，急不來。", "weight": "0.3"}
+    ]
+  }
+}

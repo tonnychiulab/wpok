@@ -1,0 +1,25 @@
+{
+  "name": "新竹市伯母的店（示範商店）",
+  "tagline": "伯母煮一鍋，鄰居都有份",
+  "headline": "新竹市伯母，米粉有夠多",
+  "bar": "新竹市伯母 示範商店",
+  "hello": "坐啦，伯母炒個米粉。",
+  "ready": "開了開了，趁熱趁熱！",
+  "postcode": "300",
+  "city": "新竹市北區",
+  "address": "示範路 35 號",
+  "catalog": {
+    "伯母的大鍋": [
+      {"name": "新竹米粉 2 包", "sku": "HS-NOODLE-01", "price": 160, "desc": "炒之前先泡，不要煮爛。", "weight": "0.6"},
+      {"name": "新竹貢丸 1 斤", "sku": "HS-BALL-01", "price": 220, "desc": "咬下去會彈，小心燙。", "weight": "0.6"},
+      {"name": "老麵肉包 6 入", "sku": "HS-BUN-01", "price": 240, "desc": "梅干菜口味，伯母最拿手。", "weight": "0.8"},
+      {"name": "花生醬 1 罐", "sku": "HS-PNUT-01", "price": 190, "desc": "有顆粒的，抹厚一點才過癮。", "weight": "0.4"}
+    ],
+    "拜拜順路買": [
+      {"name": "竹塹餅 6 入", "sku": "HS-CAKE-01", "price": 300, "desc": "鹹鹹甜甜，裡面有肉有蔥。", "weight": "0.5"},
+      {"name": "水潤餅 5 片", "sku": "HS-CAKE-02", "price": 120, "desc": "看起來很素，愈嚼愈香。", "weight": "0.4"},
+      {"name": "白麥芽糖 1 罐", "sku": "HS-CANDY-01", "price": 150, "desc": "用筷子捲，捲多大看你本事。", "weight": "0.6"},
+      {"name": "玻璃花瓶 1 個", "sku": "HS-GLASS-01", "price": 880, "desc": "新竹的老手藝，輕拿輕放。", "weight": "0.8"}
+    ]
+  }
+}
