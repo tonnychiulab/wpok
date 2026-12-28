@@ -19,6 +19,8 @@ export async function startPlaygroundWeb({ iframe }) {
   return {
     isReady: async () => {},
     goTo: p => { f.goTos.push(p); const loaded = new Promise(done => waiting.push(done)); if (!listen) f.load(p); return loaded; },
+    mkdir: async () => {}, writeFile: async p => { f.files.push(p); },
+    run: async () => ({ text: f.stock ?? 'stocked:1' }),
     getCurrentURL: async () => actual,
     onNavigation: async fn => { listen = fn; },
   };
@@ -28,24 +30,25 @@ export const login = async () => {};`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const tests = {};
 
-async function open({ manifest, zip, sdk, hang = false } = {}) {
+async function open({ manifest, zip, sdk, shop, query = '', hang = false } = {}) {
   const page = await (await browser.newContext()).newPage();
-  const count = { manifest: 0, zip: 0 };
+  const count = { manifest: 0, zip: 0 }, zips = [];
   await page.route('**/*', async route => {
     const url = route.request().url();
-    if (url === URL_) return route.fulfill({ contentType: 'text/html', body: html });
+    if (url === URL_ + query) return route.fulfill({ contentType: 'text/html', body: html });
     if (url.endsWith('/client/index.js')) await sdk;
     if (url.endsWith('/client/index.js')) return route.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: FAKE });
-    if (url.endsWith('manifest.json')) return (count.manifest++, manifest?.(route, count.manifest)) || route.fulfill({ json: { zip: `tw-shop.${count.manifest}.zip`, bytes: 4, size: 4 } });
-    if (url.endsWith('.zip')) return (count.zip++, zip?.(route, count.zip)) || route.fulfill({ body: 'abcd' });
+    if (url.includes('/shops/')) return shop?.(route) || route.fulfill({ status: 404, body: '' });
+    if (url.endsWith('manifest.json')) return (count.manifest++, manifest?.(route, count.manifest)) || route.fulfill({ json: { zip: `tw-shop.${count.manifest}.zip`, bytes: 4, size: 4, base: { zip: 'tw-base.1.zip', bytes: 4, size: 4 } } });
+    if (url.endsWith('.zip')) return (count.zip++, zips.push(url.split('/').pop()), zip?.(route, count.zip)) || route.fulfill({ body: 'abcd' });
     return route.fulfill({ status: 204, body: '' });
   });
-  await page.addInitScript(hang => { window.fake = { goTos: [], frames: [], starts: 0, hang }; }, hang);
+  await page.addInitScript(hang => { window.fake = { goTos: [], frames: [], starts: 0, files: [], hang }; }, hang);
   await page.clock.install();
-  await page.goto(URL_);
+  await page.goto(URL_ + query);
   const press = sel => page.evaluate(s => document.querySelector(s).click(), sel);
   return {
-    page, count, press,
+    page, count, zips, press,
     home: async v => { await press('#back'); await press(`.go[data-view=${v}]`); await page.waitForTimeout(50); },
     bar: async v => { await press(`#bar [data-view=${v}]`); await page.waitForTimeout(50); },
     emit: async p => { await page.evaluate(p => window.fake.emit(p), p); await page.waitForTimeout(20); },
@@ -183,6 +186,31 @@ tests['引擎卡住 5 分鐘會報錯，再按可重開'] = async () => {
   await t.skip(240000); match(await t.msg(), /WordPress|準備/, '4 分鐘還在等');
   await t.skip(61000); match(await t.msg(), /沒開成功/, '5 分鐘後');
   await t.page.evaluate(() => { fake.hang = false; });
+  await t.press('.go[data-view=shop]'); await t.ready();
+};
+
+const DEMO = { name: '測', headline: '別間店', bar: '別間', catalog: { a: [{ sku: 'XX-01' }] } };
+const title = t => t.page.evaluate(() => [document.querySelector('h1').textContent, document.querySelector('#bar b').textContent]);
+tests['開別間店用共用底包，並擺上自己的商品'] = async () => {
+  const t = await shop({ query: '?shop=demo', shop: r => r.fulfill({ json: DEMO }) });
+  same([t.zips, await title(t)], [['tw-base.1.zip'], ['別間店', '別間']], '底包與店名');
+  same(await t.page.evaluate(() => fake.files), ['/tmp/shop/shop.json', '/tmp/shop/XX-01.webp'], '放進去的檔案');
+};
+tests['沒有這間店或名稱怪異，就開台南店'] = async () => {
+  for (const query of ['?shop=nowhere', '?shop=tainan', '?shop=../x', '?shop=']) {
+    const t = await shop({ query });
+    same([t.zips, (await title(t))[0], await t.page.evaluate(() => fake.files.length)], [['tw-shop.1.zip'], '台南好味道，開一間給你逛', 0], query);
+  }
+};
+tests['別間店資料或上架失敗會報錯，不會偷開台南店'] = async () => {
+  let down = true;
+  const t = await open({ query: '?shop=demo', shop: r => down ? r.fulfill({ status: 500, body: '' }) : r.fulfill({ json: DEMO }) });
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(400);
+  match(await t.msg(), /沒開成功/, '資料失敗'); same(t.count.zip, 0, '不下載');
+  down = false; await t.page.evaluate(() => { fake.stock = 'Fatal'; });
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(400);
+  match(await t.msg(), /沒開成功/, '上架失敗');
+  await t.page.evaluate(() => { fake.stock = 'stocked:1'; });
   await t.press('.go[data-view=shop]'); await t.ready();
 };
 

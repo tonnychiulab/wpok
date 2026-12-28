@@ -1,5 +1,7 @@
 /dist/manifest.json
   Cache-Control: no-cache
+/shops/*
+  Cache-Control: no-cache
 /
   Cache-Control: no-cache
 /*

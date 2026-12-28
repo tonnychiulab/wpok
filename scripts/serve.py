@@ -4,11 +4,16 @@ import os
 import re
 import sys
 
-os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", *sys.argv[1:2]))
-ALLOWED = re.compile(r"/(index\.html)?|/dist/(manifest\.json|tw-shop\.[0-9a-f]+\.zip)|/assets/products/[A-Z0-9-]+\.webp")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+DEMO = os.path.abspath(os.path.join(ROOT, "tests/fixtures/demo.json"))  # 只在本機有的測試店：?shop=demo
+os.chdir(os.path.join(ROOT, *sys.argv[1:2]))
+ALLOWED = re.compile(r"/(index\.html)?|/dist/(manifest\.json|tw-(shop|base)\.[0-9a-f]+\.zip)|/shops/[a-z]+\.json|/assets/products/[A-Z0-9-]+\.webp")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        return DEMO if path.split("?")[0] == "/shops/demo.json" else super().translate_path(path)
+
     def send_head(self):
         if not ALLOWED.fullmatch(self.path.split("?")[0]):
             self.send_error(404)

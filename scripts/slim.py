@@ -1,4 +1,4 @@
-"""把 build-snapshot 的完整網站縮成只含 wp-content 的內容包。用法：python3 -I slim.py 輸入.zip 輸出.zip"""
+"""把 build-snapshot 的完整網站縮成只含 wp-content 的內容包。用法：python3 -I slim.py 輸入.zip 輸出.zip 商品圖張數"""
 import json
 import os
 import re
@@ -29,6 +29,8 @@ def site_url(archive):
         with open(path, "wb") as f:
             f.write(archive.read(db))
         con = sqlite3.connect(path)
+        if con.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+            sys.exit("內容包的資料庫壞掉了")
         url = con.execute("SELECT option_value FROM wp_options WHERE option_name='siteurl'").fetchone()[0]
         con.close()
     return url
@@ -59,6 +61,7 @@ print(f"{out}: {count} 檔, {size / 1048576:.1f} MiB")
 
 REQUIRED = [
     "wp-content/mu-plugins/tw-shop.php",
+    "wp-content/mu-plugins/tw-shop/stock.php",
     "wp-content/themes/ipsum/style.css",
     "wp-content/languages/zh_TW.l10n.php",
     "wp-content/languages/plugins/woocommerce-zh_TW.l10n.php",
@@ -66,7 +69,7 @@ REQUIRED = [
     "wp-content/plugins/ry-woocommerce-tools/ry-woocommerce-tools.php",
 ]
 missing = [f for f in REQUIRED if f not in names]
-if sum(f.startswith("wp-content/uploads/") and "/TN-" in f for f in names) != 18:
-    missing.append("18 張商品圖")
+if sum(f.startswith("wp-content/uploads/") and "/TN-" in f for f in names) != int(sys.argv[3]):
+    missing.append(sys.argv[3] + " 張商品圖")
 if missing:
     sys.exit("內容包缺少必要檔案：" + ", ".join(missing))

@@ -1,10 +1,14 @@
 // 完整回歸測試。用法：CHROME=瀏覽器路徑 node tests/regression.mjs [網址] [次數]
 // 需要 playwright-core（可用 PLAYWRIGHT 指定模組路徑）。每次都用全新的瀏覽器設定檔，等同首次造訪。
+import { readFileSync } from 'node:fs';
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright-core');
 const url = process.argv[2] || 'http://localhost:8787/';
 const OPEN_LIMIT = Number(process.env.OPEN_LIMIT || 60) * 1000; // 開店上限秒數；網路慢時可放寬，只驗功能
 const rounds = Number(process.argv[3] ?? 1);
 if (!Number.isInteger(rounds) || rounds < 1 || !(OPEN_LIMIT > 0 && Number.isFinite(OPEN_LIMIT))) { console.error('次數必須是正整數，OPEN_LIMIT 必須大於 0'); process.exit(2); }
+const slug = new URL(url).searchParams.get('shop') || 'tainan'; // 網址加 ?shop= 就測那間店；demo 是本機測試店
+const SHOP = JSON.parse(readFileSync(new URL(slug === 'demo' ? 'fixtures/demo.json' : `../shops/${slug}.json`, import.meta.url)));
+const GOODS = Object.values(SHOP.catalog).flat(), COUNT = GOODS.length;
 const money = s => Number(String(s).replace(/[^\d.]/g, '')); // NT$1,000 → 1000
 const KNOWN = /ViewTransition|Transition was (aborted|skipped)/; // 佈景主題換頁動畫被中斷，不影響功能
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
@@ -17,7 +21,7 @@ for (let n = 1; n <= rounds; n++) {
   const bad = [], errors = [];
   let zips = 0;
   const ok = (name, pass, detail = '') => { if (!pass) bad.push(`${name} ${detail}`); };
-  context.on('request', r => { if (/tw-shop\..*\.zip/.test(r.url())) zips++; });
+  context.on('request', r => { if (/tw-(shop|base)\..*\.zip/.test(r.url())) zips++; });
   page.on('pageerror', e => { if (!KNOWN.test(String(e))) errors.push(String(e).slice(0, 150)); });
   const shop = () => page.frames().find(f => /\/scope:/.test(f.url()) && !/bridge/.test(f.url()));
   const until = async (name, fn, ms = 40000) => {
@@ -34,7 +38,8 @@ for (let n = 1; n <= rounds; n++) {
   try {
     await page.goto(url);
     ok('標題', (await page.title()) === '阿伯源味｜WP OK 立即開店');
-    ok('首頁插畫', await page.waitForFunction(() => { const i = [...document.querySelectorAll('#art img')]; return i.length === 18 && i.every(x => x.naturalWidth === 600); }, null, { timeout: 15000 }).then(() => true, () => false));
+    ok('首頁標題與店名', await page.waitForFunction(([h, b]) => document.querySelector('h1').textContent === h && document.querySelector('#bar b').textContent === b, [SHOP.headline, SHOP.bar], { timeout: 15000 }).then(() => true, () => false));
+    ok('首頁插畫', await page.waitForFunction(count => { const i = [...document.querySelectorAll('#art img')]; return i.length === count && i.every(x => x.naturalWidth === 600); }, COUNT, { timeout: 15000 }).then(() => true, () => false));
     ok('未按下前不下載', zips === 0, String(zips));
 
     const t = Date.now();
@@ -42,7 +47,11 @@ for (let n = 1; n <= rounds; n++) {
     await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: OPEN_LIMIT });
     const s = await until('商店', () => { const p = document.querySelectorAll('.add_to_cart_button').length; return p && { p, lang: document.documentElement.lang, bar: !!document.querySelector('#wpadminbar') }; });
     sec = (Date.now() - t) / 1000;
-    ok('商品 18 樣', s.p === 18, String(s.p));
+    ok('商品數', s.p === COUNT, String(s.p));
+    const seen = await shop().evaluate(async () => ({ title: document.title, list: [...document.querySelectorAll('.add_to_cart_button')].map(b => { const li = b.closest('li'); return li.querySelector('h2').innerText.trim() + '|' + li.querySelector('.amount').innerText.replace(/[^\d.]/g, ''); }).sort().join('\n'), broken: (await Promise.all([...document.querySelectorAll('.add_to_cart_button')].map(async b => { const i = b.closest('li').querySelector('img'); const r = i && await fetch(i.src); return r?.ok && (await createImageBitmap(await r.blob())).width === 600; }))).filter(x => !x).length }));
+    ok('店名', seen.title.includes(SHOP.name), seen.title);
+    ok('商品與售價跟資料一致', seen.list === GOODS.map(g => g.name + '|' + g.price).sort().join('\n'), seen.list);
+    ok('商品圖都讀得到', seen.broken === 0, String(seen.broken));
     ok('中文', s.lang === 'zh-TW', s.lang);
     ok('買家無工具列', !s.bar);
     ok('內容包只下載一次', zips === 1, String(zips));
@@ -65,7 +74,7 @@ for (let n = 1; n <= rounds; n++) {
     const low = await until('購物車', () => document.querySelector('.woocommerce-shipping-totals')?.innerText);
     ok('未滿千收運費', /宅配/.test(low) && money(low.match(/NT\$\s*[\d,.]+/)?.[0]) === 100, low);
     await page.locator('#bar [data-view=shop]').click();
-    await until('回商店', () => document.querySelectorAll('.add_to_cart_button').length === 18);
+    await until('回商店', () => location.search === '' && /\/scope:[^/]+\/$/.test(location.pathname) && document.querySelectorAll('.add_to_cart_button').length > 0);
     const refused = await add(8);
     ok('加購都成功', refused === '', refused);
     await visit('/checkout/');
@@ -104,11 +113,11 @@ for (let n = 1; n <= rounds; n++) {
     await page.waitForTimeout(4000);
     await until('以最後一次選擇為準', () => /shop_order|wc-orders/.test(location.href) && !!document.querySelector('.wp-list-table'));
     // 搜尋結果頁也算離開首頁，按「逛商店」要回得去
-    await visit('/?s=' + encodeURIComponent('台南') + '&post_type=product');
+    await visit('/?s=' + encodeURIComponent(GOODS[0].name.slice(0, 2)) + '&post_type=product');
     await until('搜尋結果', () => /[?&]s=/.test(location.search) && document.readyState === 'complete');
     await page.locator('#back').click();
     await page.locator('.go').first().click();
-    await until('從搜尋回首頁', () => !location.search && document.querySelectorAll('.add_to_cart_button').length === 18);
+    await until('從搜尋回首頁', () => !location.search && document.querySelectorAll('.add_to_cart_button').length > 0);
     // 在商店內自行點到別頁後，回說明再按同一個按鈕也要有反應
     await visit('/cart/');
     await until('離開後台', () => /\/cart\//.test(location.pathname) && document.readyState === 'complete');
@@ -117,6 +126,9 @@ for (let n = 1; n <= rounds; n++) {
     await until('再按一次看店家後台', () => /shop_order|wc-orders/.test(location.href) && !!document.querySelector('.wp-list-table'));
     await page.locator('#bar [data-view=admin]').click();
     await until('RY Tools 設定', () => /tab=rytools/.test(location.href) && /綠界/.test(document.querySelector('#mainform')?.innerText || ''));
+    await visit('/wp-admin/admin.php?page=wc-settings&tab=general');
+    const from = await until('商店地址', () => { const v = k => document.querySelector('#woocommerce_store_' + k)?.value; return document.readyState === 'complete' && v('city') && [v('postcode'), v('city'), v('address')].join(); });
+    ok('商店地址', from === [SHOP.postcode, SHOP.city, SHOP.address].join(), from);
     await visit('/wp-admin/plugins.php');
     const plugins = await until('外掛頁', () => { const r = [...document.querySelectorAll('#the-list tr[data-plugin]')].map(e => e.dataset.plugin.split('/')[0]); return r.length && r.sort().join(); });
     ok('只有兩個外掛', plugins === 'ry-woocommerce-tools,woocommerce', plugins);

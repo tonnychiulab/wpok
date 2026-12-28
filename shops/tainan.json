@@ -1,0 +1,37 @@
+{
+  "name": "府城選物（示範商店）",
+  "tagline": "台南好味道，用 RY Tools × WooCommerce 開店",
+  "headline": "台南好味道，開一間給你逛",
+  "bar": "府城選物 示範商店",
+  "postcode": "700",
+  "city": "台南市中西區",
+  "address": "示範路 1 號",
+  "catalog": {
+    "台南伴手禮": [
+      {"name": "關廟土鳳梨酥禮盒 10 入", "sku": "TN-CAKE-01", "price": 420, "desc": "以關廟鳳梨為主題，酸甜內餡配奶香酥皮。", "weight": "0.6"},
+      {"name": "府城椪餅 6 入", "sku": "TN-CAKE-02", "price": 240, "desc": "外皮膨起、內層黑糖，台南傳統的坐月子點心。", "weight": "0.4"},
+      {"name": "安平蝦餅 3 包", "sku": "TN-SNACK-01", "price": 270, "desc": "安平老街常見的酥脆零嘴。", "weight": "0.3"},
+      {"name": "安平古早味蜜餞組", "sku": "TN-SNACK-02", "price": 320, "desc": "芒果青、楊桃、李子三種口味。", "weight": "0.5"},
+      {"name": "安平化核李蜜餞 2 包", "sku": "TN-SNACK-03", "price": 200, "desc": "酸甜回甘的李子蜜餞，越嚼越順口。", "weight": "0.4"},
+      {"name": "府城雞蛋布丁 4 入", "sku": "TN-PUDDING-01", "price": 220, "desc": "滑嫩雞蛋布丁配焦糖，阿伯指定要有。", "weight": "0.6"}
+    ],
+    "產地農產": [
+      {"name": "玉井愛文芒果乾 3 包", "sku": "TN-FRUIT-01", "price": 450, "desc": "芒果之鄉玉井，果香濃郁有嚼勁。", "weight": "0.4"},
+      {"name": "麻豆文旦禮盒 5 斤", "sku": "TN-FRUIT-02", "price": 680, "desc": "中秋應景的麻豆代表水果。", "weight": "3.2"},
+      {"name": "東山龍眼乾 300g", "sku": "TN-FRUIT-03", "price": 380, "desc": "東山傳統柴焙風味，適合泡茶煮粥。", "weight": "0.4"},
+      {"name": "白河蓮子 300g", "sku": "TN-FARM-01", "price": 360, "desc": "蓮鄉白河，煮湯、甜品都合適。", "weight": "0.4"},
+      {"name": "後壁好米 2kg", "sku": "TN-FARM-02", "price": 260, "desc": "來自嘉南平原的米倉後壁。", "weight": "2.1"}
+    ],
+    "廚房常備": [
+      {"name": "關廟日曬麵 6 包", "sku": "TN-NOODLE-01", "price": 330, "desc": "日曬製成的寬麵條，乾拌煮湯皆宜。", "weight": "1.8"},
+      {"name": "台南虱目魚鬆 2 罐", "sku": "TN-FISH-01", "price": 400, "desc": "台南人的家常味，配粥夾吐司。", "weight": "0.5"},
+      {"name": "西港胡麻油 500ml", "sku": "TN-OIL-01", "price": 520, "desc": "胡麻產地西港，麻油雞與涼拌都香。", "weight": "0.9"},
+      {"name": "七股日曬海鹽 3 包", "sku": "TN-SALT-01", "price": 180, "desc": "鹽田風土的粗粒海鹽。", "weight": "0.9"}
+    ],
+    "生活與咖啡": [
+      {"name": "東山咖啡豆 半磅", "sku": "TN-COFFEE-01", "price": 600, "desc": "東山 175 咖啡公路的在地豆。", "weight": "0.3"},
+      {"name": "府城花布提袋", "sku": "TN-BAG-01", "price": 690, "desc": "台灣花布圖樣，日常好搭。", "weight": "0.3"},
+      {"name": "台南帆布書包", "sku": "TN-BAG-02", "price": 850, "desc": "厚實耐用的帆布包款。", "weight": "0.7"}
+    ]
+  }
+}

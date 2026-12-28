@@ -1,0 +1,21 @@
+{
+  "name": "測試離島店（示範商店）",
+  "tagline": "只給自動測試用",
+  "headline": "測試離島店，不對外開放",
+  "bar": "測試離島店",
+  "postcode": "880",
+  "city": "澎湖縣馬公市",
+  "address": "測試路 8 號",
+  "catalog": {
+    "測試特產": [
+      {"name": "測試商品一號", "sku": "TN-CAKE-01", "price": 200, "desc": "測試用", "weight": "0.5"},
+      {"name": "測試商品二號", "sku": "TN-SNACK-01", "price": 210, "desc": "測試用", "weight": "0.5"},
+      {"name": "測試商品三號", "sku": "TN-FRUIT-01", "price": 220, "desc": "測試用", "weight": "0.5"},
+      {"name": "測試商品四號", "sku": "TN-FARM-01", "price": 230, "desc": "測試用", "weight": "0.5"},
+      {"name": "測試商品五號", "sku": "TN-NOODLE-01", "price": 240, "desc": "測試用", "weight": "0.5"},
+      {"name": "測試商品六號", "sku": "TN-SALT-01", "price": 250, "desc": "測試用", "weight": "0.5"},
+      {"name": "測試商品七號", "sku": "TN-COFFEE-01", "price": 260, "desc": "測試用", "weight": "0.5"},
+      {"name": "測試商品八號", "sku": "TN-BAG-02", "price": 270, "desc": "測試用", "weight": "0.5"}
+    ]
+  }
+}

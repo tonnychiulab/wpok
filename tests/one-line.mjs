@@ -1,19 +1,23 @@
 // 檢查首頁每句話在各種螢幕寬度都只占一行。用法：CHROME=瀏覽器路徑 node tests/one-line.mjs [index.html 路徑]
 // 開源名單（data-list）除外，但單一名稱不可拆行。
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright-core');
 const file = process.argv[2] ? pathToFileURL(process.argv[2]) : new URL('../index.html', import.meta.url);
 // 程式裡會動態顯示的句子也要檢查
 const script = readFileSync(file, 'utf8').split('<script type="module">')[1].replace(/\/\/.*$/gm, '');
 const live = [...script.matchAll(/'([^'\n;=]*[\u4e00-\u9fff][^'\n;=]*)'|`([^`\n;=]*[\u4e00-\u9fff][^`\n;=]*)`/g)].map(m => (m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, '88'));
+// 每間店的標題與工具列店名
+const dir = new URL('shops/', file);
+const shops = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(new URL(f, dir)))) : [];
+if (!shops.length) { console.error('找不到 shops/*.json'); process.exit(1); }
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 let bad = 0;
 for (const width of [320, 360, 390, 768, 1280]) {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   page.on('pageerror', e => { bad++; console.log('程式錯誤：' + e); });
   await page.goto(file.href);
-  const found = await page.evaluate(live => {
+  const found = await page.evaluate(({ live, shops }) => {
     const box = document.createElement('div');
     box.innerHTML = live.map(() => '<p style="font-weight:700;margin:0 1rem"></p>').join('');
     [...box.children].forEach((p, i) => { p.textContent = live[i]; });
@@ -43,10 +47,16 @@ for (const width of [320, 360, 390, 768, 1280]) {
       if (rows(el) > 1) out.push(spot + ' ' + s);
       el.textContent = was;
     }
+    for (const s of shops) for (const [spot, text] of Object.entries(s)) {
+      const el = document.querySelector(spot), was = el.textContent;
+      el.textContent = text;
+      if (rows(el) > 1) out.push(spot + ' ' + text);
+      el.textContent = was;
+    }
     for (const el of document.querySelectorAll('#bar b, #bar button')) if (rows(el) > 1) out.push('#bar ' + el.textContent);
     if (document.documentElement.scrollWidth > innerWidth) out.push('（頁面左右溢出）');
     return [...new Set(out)];
-  }, live);
+  }, { live, shops: shops.map(s => ({ h1: s.headline, '#bar b': s.bar })) });
   bad += found.length;
   console.log(width, found.length ? '換行：' + found.join(' | ') : '通過');
   await page.close();

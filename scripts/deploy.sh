@@ -4,11 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf .site
-mkdir -p .site/dist .site/assets/products
+mkdir -p .site/dist .site/assets/products .site/shops
 cp index.html _headers .site/
 cp assets/og.png .site/assets/
 cp assets/products/*.webp .site/assets/products/
-cp dist/manifest.json dist/tw-shop.*.zip .site/dist/
+cp dist/manifest.json dist/tw-shop.*.zip dist/tw-base.*.zip .site/dist/
+cp shops/*.json .site/shops/
 node scripts/verify.mjs .site
 node tests/one-line.mjs .site/index.html
 node tests/switch.mjs .site/index.html
@@ -17,6 +18,8 @@ trap 'kill "$server" 2>/dev/null || true' EXIT
 sleep 1
 kill -0 "$server" # 連接埠被占用就停，避免測到別的伺服器
 node tests/regression.mjs http://localhost:8787/ 1
+node tests/regression.mjs "http://localhost:8787/?shop=demo" 1 # 本機才有的測試店，驗證共用底包
+node tests/shipping.mjs
 wrangler deploy "$@"
 # 記下上線的是哪一包，下次打包會保留它
-case " $* " in *" --dry-run "*) ;; *) node -p 'JSON.parse(fs.readFileSync(".site/dist/manifest.json")).zip' > dist/deployed ;; esac
+case " $* " in *" --dry-run "*) ;; *) node -p 'const m = JSON.parse(fs.readFileSync(".site/dist/manifest.json")); m.zip + "\n" + m.base.zip' > dist/deployed ;; esac

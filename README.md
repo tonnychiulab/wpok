@@ -26,16 +26,19 @@
 
 - `index.html`：首頁，嵌入 Playground 並載入商店內容包
 - `worker.js`、`_headers`、`wrangler.jsonc`：Cloudflare 的傳送、標頭與部署設定
-- `blueprints/`：安裝步驟與示範商店資料（全部虛構）
+- `shops/`：每間店的店名、地址與商品（全部虛構），一間一個 JSON；目前只有台南
+- `blueprints/`：安裝步驟、共用設定，以及依 `shops/` 佈置商店的 `stock.php`
 - `assets/`：自繪的商品插畫、圖示與分享圖
-- `scripts/build.sh`：產生 `dist/` 內容包（WordPress 7.2、PHP 8.5、WooCommerce 11.4.1、RY Tools 2026.12.2）
+- `scripts/build.sh`：產生 `dist/` 的兩個內容包：台南店，以及其他店共用、沒有商品的底包（WordPress 7.2、PHP 8.5、WooCommerce 11.4.1、RY Tools 2026.12.2）
 - `scripts/plugins.sha256`：兩個外掛的指紋，打包前核對，不符就停
 - `scripts/verify.mjs`：部署前核對檔案清單、商店包指紋，以及是否由目前的原始檔打包
 - `scripts/serve.py`：本機測試，開 <http://localhost:8787/>
-- `scripts/deploy.sh`：核對、跑完下列三種測試，全過才部署到 Cloudflare
+- `scripts/deploy.sh`：核對、跑完下列測試，全過才部署到 Cloudflare
 - `tests/one-line.mjs`：檢查首頁每句話都只占一行
 - `tests/switch.mjs`：切頁順序、斷線與逾時，用假的 Playground，不需下載商店
-- `tests/regression.mjs`：完整回歸測試，從開店、下單到後台
+- `tests/regression.mjs`：完整回歸測試，從開店、下單到後台；網址加 `?shop=` 可測別間店
+- `tests/shipping.mjs`：本島、離島運費與免運門檻
+- `tests/fixtures/demo.json`：只在本機開得到的測試店（`?shop=demo`），驗證共用底包
 - `docs/TEST-LOG.md`：每次測試的成功與失敗紀錄
 - `docs/reviews/`：老師的審查報告
 
@@ -51,14 +54,15 @@ npm install --prefix ~/wpok-tools playwright-core@1.65.1
 ```
 
 ```bash
-bash scripts/build.sh          # 約 3 分鐘，會下載 WordPress 與外掛
+bash scripts/build.sh          # 約 5 分鐘，會下載 WordPress 與外掛
 python3 scripts/serve.py       # 開 http://localhost:8787/
 
 export PLAYWRIGHT=~/wpok-tools/node_modules/playwright-core/index.mjs
 export CHROME=<上面印出的位置裡的 chrome 執行檔>
 node tests/one-line.mjs
 node tests/switch.mjs
-node tests/regression.mjs      # 需要 serve.py 正在執行
+node tests/regression.mjs      # 需要 serve.py 正在執行，下一行也是
+node tests/shipping.mjs
 
 bash scripts/deploy.sh --dry-run   # 先關掉 serve.py；只檢查不上傳
 ```
@@ -66,6 +70,8 @@ bash scripts/deploy.sh --dry-run   # 先關掉 serve.py；只檢查不上傳
 ## 已知限制
 
 - 商店是暫存的，重新整理就會重來。
+- 運費是虛構的：本島 100 元、滿 1,000 免運；離島 200 元、滿 2,000 免運。離島只看郵遞區號（澎湖、金門、馬祖、小琉球、綠島、蘭嶼），不看地址文字。
+- 打包工具偶爾會匯出壞掉的資料庫，原因未明；`build.sh` 會檢查並自動重做一次。
 - 無法驗證真實付款與金流通知；刷卡與超商取貨尚未測試。綠界預設為測試模式，但後台可以改，請勿填入真實金鑰。
 - 在 RY Tools 2026.12.2 版的程式裡，沒找到對 WooCommerce 區塊結帳的支援，所以示範商店使用傳統購物車與結帳頁。
 - 為了縮小下載量，商店包沒有帶替代字型、斜體與版面範本示意圖。在後台換用 Archivo、Besley、STIX Two Text 等字型，或插入那些範本，會缺檔。

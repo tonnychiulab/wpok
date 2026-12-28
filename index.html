@@ -34,6 +34,7 @@ button{font:inherit;cursor:pointer}
 .go small{display:block;font-weight:400}
 :focus-visible{outline:3px solid #2b6cb0;outline-offset:2px}
 .art{display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem;margin:1.5rem 0}
+.art.eight{grid-template-columns:repeat(4,1fr)}
 .art img{width:100%;height:auto;aspect-ratio:1;border-radius:.5rem;display:block}
 #state{margin:0;text-align:center;font-weight:700}
 footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #dccdb8;font-size:.92rem}
@@ -127,10 +128,24 @@ const VIEWS = {
   orders: '/wp-admin/admin.php?page=wc-orders',
   admin: '/wp-admin/admin.php?page=wc-settings&tab=rytools',
 };
-const ART = ['CAKE-01','CAKE-02','SNACK-01','SNACK-02','PUDDING-01','SNACK-03','FRUIT-01','FRUIT-02','FRUIT-03','FARM-01','FARM-02','NOODLE-01','FISH-01','OIL-01','SALT-01','COFFEE-01','BAG-01','BAG-02'];
-const pics = n => ART.slice(0, n).map(a => `<img src="assets/products/TN-${a}.webp" alt="" width="600" height="600">`).join('');
-$('#art').innerHTML = pics(18);
-$('#wait .art').innerHTML = pics(8);
+const SLUG = new URLSearchParams(location.search).get('shop') ?? ''; // ?shop=縣市 開別間店，資料在 shops/；沒這間就開台南店
+const OTHER = /^[a-z]+$/.test(SLUG) && SLUG !== 'tainan' ? `shops/${SLUG}.json` : '';
+const ART = ['CAKE-01','CAKE-02','SNACK-01','SNACK-02','PUDDING-01','SNACK-03','FRUIT-01','FRUIT-02','FRUIT-03','FARM-01','FARM-02','NOODLE-01','FISH-01','OIL-01','SALT-01','COFFEE-01','BAG-01','BAG-02'].map(a => 'TN-' + a);
+const goods = shop => Object.values(shop.catalog).flat().map(p => p.sku);
+const picture = sku => `assets/products/${sku}.webp`;
+function decorate(skus) {
+  const pics = list => list.map(a => `<img src="${picture(a)}" alt="" width="600" height="600">`).join('');
+  $('#art').innerHTML = pics(skus);
+  $('#art').classList.toggle('eight', skus.length === 8);
+  $('#wait .art').innerHTML = pics(skus.slice(0, 8));
+}
+function dress(shop) {
+  $('h1').textContent = shop.headline;
+  $('#bar b').textContent = shop.bar;
+  decorate(goods(shop));
+}
+decorate(ART);
+if (OTHER) fetch(OTHER).then(async r => { if (r.ok) dress(await r.json()); }).catch(() => {}); // 失敗也沒關係，開店時會再拿一次
 
 // 到了目的頁的判斷：首頁不含搜尋與排序；訂單頁會被 WooCommerce 轉到 post_type=shop_order，但編輯單筆不算
 const ARRIVED = {
@@ -187,9 +202,13 @@ async function download(ctl) {
     return r;
   };
   try {
+    const shop = OTHER && await get(OTHER).then(r => r.json(), e => { if (e.status !== 404) throw e; });
+    const photos = shop && Promise.all(goods(shop).map(async sku => [sku, new Uint8Array(await (await get(picture(sku))).arrayBuffer())]));
+    photos?.catch?.(() => {}); // 商店包下載完才處理錯誤
     let info, response;
     for (let n = 1; !response; n++) {
       info = await (await get('dist/manifest.json')).json();
+      if (shop) info = info.base;
       try { response = await get('dist/' + info.zip); } catch (e) {
         if (e.status !== 404 || n === 3) throw e;
         await new Promise(r => setTimeout(r, 2000)); // 剛好遇到網站更新：重拿清單再試
@@ -206,7 +225,7 @@ async function download(ctl) {
     }
     if (loaded !== bytes) throw Error(`zip ${loaded}/${bytes}`);
     report(null, 'WordPress 下載中，約 13 MB…');
-    return new File(parts, 'tw-shop.zip');
+    return { file: new File(parts, 'tw-shop.zip'), shop, photos: await photos };
   } finally { clearTimeout(timer); }
 }
 // 重試會換新的 iframe，所以一開始就綁定自己的；已放棄的舊啟動恢復後，下一步就停
@@ -227,6 +246,21 @@ async function engine(iframe, signal) {
   return { wp, importWordPressFiles, login };
 }
 
+// 把特產擺進沒有商品的共用底包；stock.php 在底包裡
+async function stock(wp, shop, photos) {
+  await wp.mkdir('/tmp/shop');
+  await wp.writeFile('/tmp/shop/shop.json', JSON.stringify(shop));
+  for (const [sku, data] of photos) await wp.writeFile(`/tmp/shop/${sku}.webp`, data);
+  const { text } = await wp.run({ code: `<?php
+    define('WP_ADMIN', true);
+    require '/wordpress/wp-load.php';
+    require_once ABSPATH . 'wp-admin/includes/admin.php';
+    wp_set_current_user(1);
+    require WPMU_PLUGIN_DIR . '/tw-shop/stock.php';
+    echo 'stocked:' . tw_stock_shop('/tmp/shop/shop.json', '/tmp/shop');` });
+  if (!text.endsWith('stocked:' + photos.length)) throw Error('stock: ' + text.slice(-300));
+}
+
 async function start(ctl) {
   $('#state').textContent = '商店準備中，先看看說明。';
   const total = setTimeout(() => ctl.abort(Error('start timeout')), TOTAL);
@@ -234,9 +268,10 @@ async function start(ctl) {
   const step = p => Promise.race([p, aborted]);
   try {
     // 內容包與 PHP 引擎同時下載，任一邊失敗就立刻停；內容包直接交給 Playground，避免重複下載
-    const [file, { wp, importWordPressFiles, login }] = await step(Promise.all([download(ctl), engine($('#wp'), ctl.signal)]));
+    const [{ file, shop, photos }, { wp, importWordPressFiles, login }] = await step(Promise.all([download(ctl), engine($('#wp'), ctl.signal)]));
     report(85, '正在把商品上架…');
     await step(importWordPressFiles(wp, { wordPressFilesZip: file }));
+    if (shop) { dress(shop); await step(stock(wp, shop, photos)); }
     report(95, '快好了，正在開門…');
     await step(login(wp, { username: 'admin' })); // 匯入會換掉資料庫，必須在之後登入
     await step(wp.goTo('/'));
