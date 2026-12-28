@@ -189,7 +189,9 @@ tests['引擎卡住 5 分鐘會報錯，再按可重開'] = async () => {
   await t.press('.go[data-view=shop]'); await t.ready();
 };
 
-const DEMO = { name: '測', headline: '別間店', bar: '別間', hello: '你好', ready: '開了', catalog: { a: [{ sku: 'XX-01' }] } };
+const DEMO = { name: '測', headline: '別間店', bar: '別間', hello: '你好', ready: '開了', catalog: { a: [{ sku: 'XX-01', name: '好東西', price: 1200 }] } };
+const seen = t => t.page.evaluate(() => { const v = s => document.querySelector(s).checkVisibility({ opacityProperty: true }); return [v('#menu'), v('#enter'), v('#wait')]; });
+const waiting = async o => { let go; const sdk = new Promise(r => { go = r; }); const t = await open({ sdk, shop: r => r.fulfill({ json: DEMO }), ...o }); await t.page.waitForTimeout(100); return { t, go }; };
 const title = t => t.page.evaluate(() => [document.querySelector('h1').textContent, document.querySelector('#bar b').textContent]);
 tests['開別間店用共用底包，並擺上自己的商品'] = async () => {
   const t = await shop({ query: '?shop=demo', shop: r => r.fulfill({ json: DEMO }) });
@@ -212,6 +214,51 @@ tests['別間店資料或上架失敗會報錯，不會偷開台南店'] = async
   match(await t.msg(), /沒開成功/, '上架失敗');
   await t.page.evaluate(() => { fake.stock = 'stocked:1'; });
   await t.press('.go[data-view=shop]'); await t.ready();
+};
+
+tests['型錄：開店時先看得到商品，沒動就自動進店'] = async () => {
+  const { t, go } = await waiting();
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(50);
+  same([await seen(t), await t.page.evaluate(() => document.querySelector('#menu').innerText.split(/\s+/))], [[true, false, true], ['好東西', 'NT$1,200']], '等待中');
+  go(); await t.ready();
+  same(await seen(t), [false, false, false], '店開了');
+};
+tests['型錄：正在看就不打斷，按了才進店'] = async () => {
+  const { t, go } = await waiting({ query: '?shop=demo' });
+  await t.press('.go[data-view=shop]');
+  await t.page.locator('#menu li').first().click();
+  go(); await t.ready();
+  same(await seen(t), [true, true, true], '還留在型錄');
+  await t.page.locator('#enter').click();
+  same([await seen(t), await t.goTos()], [[false, false, false], []], '按了就進去，不重載');
+};
+tests['型錄：看到一半改看後台，店開了直接切過去'] = async () => {
+  const { t, go } = await waiting();
+  await t.press('.go[data-view=shop]');
+  await t.page.locator('#menu li').first().click();
+  await t.bar('orders');
+  same(await seen(t), [false, false, true], '後台不顯示型錄');
+  go(); await t.ready(); await t.page.waitForTimeout(50);
+  same([await seen(t), await t.goTos()], [[false, false, false], [ORDERS]], '切到訂單');
+};
+tests['型錄：留在型錄時，工具列與回說明都還能用'] = async () => {
+  const { t, go } = await waiting();
+  await t.press('.go[data-view=shop]');
+  await t.page.locator('#menu li').first().click();
+  go(); await t.ready();
+  await t.home('shop');
+  same(await seen(t), [false, false, false], '回說明再按逛商店就進店');
+  await t.bar('orders'); await t.skip(31000); await t.skip(1000);
+  match(await t.msg(), /再按一次/, '之後的切頁錯誤仍看得到');
+  same((await seen(t))[0], false, '錯誤畫面不混入型錄');
+};
+tests['型錄：開店失敗時看得到錯誤，可重按'] = async () => {
+  const t = await open({ shop: r => r.fulfill({ json: DEMO }), manifest: (r, n) => n === 1 && r.fulfill({ status: 500, body: '' }) });
+  await t.page.waitForTimeout(100);
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(400);
+  same(await seen(t), [true, false, true], '型錄還在'); match(await t.msg(), /沒開成功/, '訊息');
+  await t.press('#bar [data-view=shop]'); await t.ready();
+  same(await seen(t), [false, false, false], '重開後進店');
 };
 
 const results = await Promise.all(Object.entries(tests).map(async ([name, run]) => {

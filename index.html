@@ -64,6 +64,19 @@ a{color:#8f2f21}
 #wait{position:absolute;inset:0;background:var(--paper);display:grid;place-content:center;justify-items:center;text-align:center;padding:1rem}
 #wait .art{grid-template-columns:repeat(4,4.5rem)}
 #wait progress{width:16rem;accent-color:var(--red)}
+.top{display:grid;justify-items:center}
+#wait .top p{margin:.4rem 0}
+#enter{margin:.4rem 0;padding:.6rem 1.4rem;border:0;border-radius:.6rem;background:var(--red);color:#fff;font-weight:700}
+#menu,#wait .hint{display:none}
+/* 型錄：開店時先看商品，進度固定在上面 */
+#wait.menu{display:block;place-content:normal;justify-items:normal;overflow-y:auto;padding:0 1rem 1rem}
+#wait.menu .art{display:none}
+#wait.menu .hint{display:block;font-weight:700}
+#wait.menu .top{position:sticky;top:0;padding:.4rem 0;background:var(--paper);border-bottom:1px solid #dccdb8}
+#wait.menu #menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));gap:.6rem;max-width:60rem;margin:1rem auto;padding:0;list-style:none;text-align:left}
+#menu li{display:flex;align-items:center;gap:.8rem;font-size:.95rem;line-height:1.5}
+#menu img{width:4.5rem;height:4.5rem;border-radius:.5rem}
+#menu b{display:block;color:var(--red)}
 [hidden]{display:none!important}
 @media(max-width:34rem){.art{grid-template-columns:repeat(3,1fr)}}
 </style>
@@ -131,7 +144,7 @@ a{color:#8f2f21}
 <div id="bar"><b>府城選物 示範商店</b>
 <button data-view="shop">逛商店</button><button data-view="orders">看訂單</button><button data-view="admin">RY Tools 設定</button><button id="back">回說明</button></div>
 <div id="view"><iframe id="wp" title="示範商店"></iframe>
-<div id="wait"><p id="msg">正在準備你的商店…</p><progress id="prog" max="100" value="0" aria-label="載入進度"></progress><p id="slow"></p><div class="art"></div></div></div>
+<div id="wait"><div class="top"><p class="hint">店正在開，先看型錄</p><p id="msg">正在準備你的商店…</p><progress id="prog" max="100" value="0" aria-label="載入進度"></progress><button id="enter" hidden>店開了，進去買</button><p id="slow"></p></div><div class="art"></div><ul id="menu"></ul></div></div>
 </div>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -155,7 +168,31 @@ function decorate(skus) {
 const mark = path => { for (const a of document.querySelectorAll('.shops a')) a.getAttribute('href') === path ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); };
 mark('./');
 let ready = '店開了，快按 1，別等阿伯數到 3！';
+// 型錄：商店還在開的時候先看得到商品。只給「逛商店」用；店開了就收起來
+function list(shop) {
+  $('#menu').replaceChildren(...Object.values(shop.catalog).flat().map(p => {
+    const li = document.createElement('li'), img = new Image(600, 600), text = document.createElement('span'), price = document.createElement('b');
+    img.src = picture(p.sku);
+    img.alt = '';
+    price.textContent = 'NT$' + p.price.toLocaleString('en-US');
+    text.append(p.name, price);
+    li.append(img, text);
+    return li;
+  }));
+  menu();
+}
+const menu = () => $('#wait').classList.toggle('menu', !client && view === 'shop' && $('#menu').childElementCount > 0);
+let touched = false; // 正在看型錄的人，店開了也不打斷，讓他自己按進去
+for (const e of ['scroll', 'pointerdown', 'keydown']) $('#wait').addEventListener(e, () => { touched = true; });
+function enter() {
+  $('#wait').hidden = true;
+  $('#wait').classList.remove('menu');
+  $('#enter').hidden = true;
+  $('#prog').hidden = false;
+}
+$('#enter').addEventListener('click', enter);
 function dress(shop) {
+  list(shop);
   mark('./?shop=' + SLUG);
   if (!boot) $('#state').textContent = shop.hello;
   ready = shop.ready;
@@ -164,7 +201,6 @@ function dress(shop) {
   decorate(goods(shop));
 }
 decorate(ART);
-if (OTHER) fetch(OTHER).then(async r => { if (r.ok) dress(await r.json()); }).catch(() => {}); // 失敗也沒關係，開店時會再拿一次
 
 // 到了目的頁的判斷：首頁不含搜尋與排序；訂單頁會被 WooCommerce 轉到 post_type=shop_order，但編輯單筆不算
 const ARRIVED = {
@@ -177,12 +213,22 @@ const at = (target, path) => ARRIVED[target](new URL(path, 'http://shop'));
 const blank = $('#wp').cloneNode();
 let boot, client, view = 'shop', current = '/', pending;
 
+// 一進首頁就拿商品資料，按下按鈕才能馬上看到型錄。失敗也沒關係：別間店開店時會再拿一次，台南店就照舊等
+(async () => {
+  const get = async url => { const r = await fetch(url); return r.ok ? r.json() : r.status === 404 ? null : undefined; };
+  const shop = OTHER && await get(OTHER);
+  if (shop) return dress(shop);
+  if (shop === undefined) return;
+  const tainan = await get('shops/tainan.json');
+  if (tainan) list(tainan);
+})().catch(() => {});
+
 // 新要求直接取代前一個；15 秒沒到才再切一次，再沒到就明說。
 // 官方的換頁通知不能當作到達：網址沒變就不通知，頁面忙到沒回應時又會先報要去的網址。
 // 所以要等 goTo() 回報載入完成，再核對實際網址；若載入的是別頁，之後的通知才算數
 function go(target, tries = 2) {
   clearTimeout(pending?.timer);
-  $('#wait').hidden = true;
+  enter();
   const mine = pending = { target };
   mine.timer = setTimeout(() => {
     if (tries > 1) return go(target, tries - 1);
@@ -300,7 +346,11 @@ async function start(ctl) {
   performance.mark('shop-ready');
   document.documentElement.dataset.ready = '1';
   $('#state').textContent = ready;
-  $('#wait').hidden = true;
+  if (touched && $('#wait').classList.contains('menu') && $('#stage').classList.contains('on')) {
+    $('#prog').hidden = true;
+    $('#msg').textContent = '慢慢看，不催你。';
+    $('#enter').hidden = false;
+  } else enter();
 }
 
 function prepare() {
@@ -327,6 +377,7 @@ function prepare() {
 // again：在上方工具列重按時，一律回到該頁。首頁按鈕只在已經到了、或正在去的路上才不重切
 async function show(next, again = false) {
   view = next;
+  if (client) enter(); else menu();
   $('#stage').classList.add('on');
   $('#stage').inert = false;
   $('#home').inert = true;

@@ -47,7 +47,25 @@ for (const width of [320, 360, 390, 768, 1280]) {
       if (rows(el) > 1) out.push(spot + ' ' + s);
       el.textContent = was;
     }
-    for (const s of shops) for (const [spot, text] of Object.entries(s)) {
+    // 型錄：每樣商品的名稱與價格各占一行
+    const wait = document.querySelector('#wait'), list = document.querySelector('#menu');
+    wait.classList.add('menu');
+    document.querySelector('#enter').hidden = false;
+    for (const el of document.querySelectorAll('#wait .hint, #enter')) if (rows(el) > 1) out.push('型錄 ' + el.textContent);
+    for (const [name, price] of shops.flatMap(s => s.menu)) {
+      list.innerHTML = `<li><img width="600" height="600"><span>${name}<b>NT$${price}</b></span></li>`;
+      const span = list.querySelector('span');
+      if (rows(span.firstChild) > 1 || rows(span.lastChild) > 1) out.push('型錄 ' + name);
+    }
+    // 整份型錄：不可左右超出、進度列撐滿、從最上面開始
+    list.innerHTML = shops[0].menu.map(([name]) => `<li><img width="600" height="600"><span>${name}<b>NT$100</b></span></li>`).join('');
+    const top = document.querySelector('#wait .top').getBoundingClientRect(), area = wait.getBoundingClientRect();
+    if (wait.scrollWidth > wait.clientWidth || [...list.children].some(li => li.getBoundingClientRect().right > innerWidth)) out.push('（型錄左右溢出）');
+    if (top.width < wait.clientWidth - 40 || top.top > area.top + 1) out.push('（型錄進度列沒撐滿或沒靠上）');
+    list.replaceChildren();
+    wait.classList.remove('menu');
+    document.querySelector('#enter').hidden = true;
+    for (const { menu, ...s } of shops) for (const [spot, text] of Object.entries(s)) {
       const el = document.querySelector(spot), was = el.textContent;
       el.textContent = text;
       if (rows(el) > 1) out.push(spot + ' ' + text);
@@ -56,7 +74,7 @@ for (const width of [320, 360, 390, 768, 1280]) {
     for (const el of document.querySelectorAll('#bar b, #bar button')) if (rows(el) > 1) out.push('#bar ' + el.textContent);
     if (document.documentElement.scrollWidth > innerWidth) out.push('（頁面左右溢出）');
     return [...new Set(out)];
-  }, { live, shops: shops.map(s => ({ h1: s.headline, '#bar b': s.bar, '#state': s.hello, '#msg': s.ready })) });
+  }, { live, shops: shops.map(s => ({ h1: s.headline, '#bar b': s.bar, '#state': s.hello, '#msg': s.ready, menu: Object.values(s.catalog).flat().map(p => [p.name, p.price]) })) });
   bad += found.length;
   console.log(width, found.length ? '換行：' + found.join(' | ') : '通過');
   await page.close();
