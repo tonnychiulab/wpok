@@ -2,3 +2,6 @@ dist/
 .site/
 .wrangler/
 node_modules/
+
+# 手機與 LINE 實測錄影，只留本機
+LINE測試/
