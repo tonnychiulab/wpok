@@ -340,6 +340,23 @@ tests['選店：停在目前的地區，換地區只列那區的店'] = async ()
   await Promise.all([t.page.waitForRequest(r => r.url() === URL_ + '?shop=hualien', { timeout: 5000 }), t.page.locator('.shops a', { hasText: '花蓮' }).click({ noWaitAfter: true })]);
 };
 
+tests['選店：自己選了地區，背景開店不會切回去'] = async () => {
+  const t = await open({ query: '?shop=penghu', shop: r => r.fulfill({ json: DEMO }) });
+  await t.page.waitForFunction(() => document.querySelector('h1').textContent === '別間店');
+  await t.press('#areas button:not([aria-pressed=true])');
+  const picked = () => t.page.evaluate(() => document.querySelector('#areas [aria-pressed=true]').textContent);
+  const mine = await picked();
+  await t.press('.go[data-view=shop]'); await t.ready();
+  same(await picked(), mine, '開店後的地區');
+};
+tests['首頁已是別間店，之後資料 404 也不會開成台南店'] = async () => {
+  let n = 0;
+  const t = await open({ query: '?shop=penghu', shop: r => r.request().url().includes('penghu') && (n++ ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ json: DEMO })) });
+  await t.page.waitForFunction(() => document.querySelector('h1').textContent === '別間店');
+  await t.press('.go[data-view=shop]'); await t.ready();
+  same([t.zips, await t.page.evaluate(() => fake.files.length > 0)], [['tw-base.1.zip'], true], '用共用底包並上架');
+};
+
 const results = await Promise.all(Object.entries(tests).map(async ([name, run]) => {
   try { await run(); return `通過 ${name}`; } catch (e) { return `失敗 ${name}：${String(e.message).split('\n')[0]}`; }
 }));

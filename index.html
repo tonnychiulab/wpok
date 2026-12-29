@@ -200,8 +200,9 @@ function decorate(skus) {
   $('#art').classList.toggle('eight', skus.length === 8);
   $('#wait .art').innerHTML = pics(skus.slice(0, 8));
 }
-const mark = path => { for (const a of document.querySelectorAll('.shops a')) a.getAttribute('href') === path ? (a.setAttribute('aria-current', 'page'), area(a.parentNode.dataset.area)) : a.removeAttribute('aria-current'); };
+const mark = path => { for (const a of document.querySelectorAll('.shops a')) a.getAttribute('href') === path ? (a.setAttribute('aria-current', 'page'), picked || area(a.parentNode.dataset.area)) : a.removeAttribute('aria-current'); };
 // 先選地區，再選店；一進來就停在目前這間店的地區
+let picked = false; // 客人自己選過地區，背景開店就不再切回去
 const areas = [...document.querySelectorAll('.shops [data-area]')];
 function area(name) {
   for (const a of areas) a.hidden = a.dataset.area !== name;
@@ -210,7 +211,7 @@ function area(name) {
 $('#areas').append(...areas.map(a => {
   const b = document.createElement('button');
   b.textContent = a.dataset.area;
-  b.addEventListener('click', () => area(b.textContent));
+  b.addEventListener('click', () => { picked = true; area(b.textContent); });
   return b;
 }));
 mark('./');
@@ -260,14 +261,24 @@ const at = (target, path) => ARRIVED[target](new URL(path, 'http://shop'));
 const blank = $('#wp').cloneNode();
 let boot, client, view = 'shop', current = '/', pending;
 
+// 別間店的資料以第一次拿到的為準（null 是沒這間店）。首頁和開店各問各的，會招牌掛澎湖、裡面開台南
+let found;
+async function lookup(options) {
+  if (found === undefined) {
+    const r = await fetch(OTHER, options);
+    if (!r.ok && r.status !== 404) throw Error(OTHER + ' ' + r.status);
+    const shop = r.ok ? await r.json() : null;
+    if (found === undefined) found = shop;
+  }
+  return found;
+}
+
 // 一進首頁就拿商品資料，按下按鈕才能馬上看到型錄。失敗也沒關係：別間店開店時會再拿一次，台南店就照舊等
 (async () => {
-  const get = async url => { const r = await fetch(url); return r.ok ? r.json() : r.status === 404 ? null : undefined; };
-  const shop = OTHER && await get(OTHER);
+  const shop = OTHER && await lookup();
   if (shop) return dress(shop);
-  if (shop === undefined) return;
-  const tainan = await get('shops/tainan.json');
-  if (tainan) list(tainan);
+  const r = await fetch('shops/tainan.json');
+  if (r.ok) list(await r.json());
 })().catch(() => {});
 
 // 新要求直接取代前一個；15 秒沒到才再切一次，再沒到就明說。
@@ -317,7 +328,8 @@ async function download(ctl) {
     return r;
   };
   try {
-    const shop = OTHER && await get(OTHER).then(r => r.json(), e => { if (e.status !== 404) throw e; });
+    alive();
+    const shop = OTHER && await lookup({ signal: ctl.signal });
     const photos = shop && Promise.all(goods(shop).map(async sku => [sku, new Uint8Array(await (await get(picture(sku))).arrayBuffer())]));
     photos?.catch?.(() => {}); // 商店包下載完才處理錯誤
     let info, response;
