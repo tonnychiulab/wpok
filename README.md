@@ -37,7 +37,7 @@
 - `scripts/deploy.sh`：核對、跑完下列測試，全過才部署到 Cloudflare
 - `tests/one-line.mjs`：檢查首頁每句話都只占一行
 - `tests/switch.mjs`：切頁順序、斷線與逾時，用假的 Playground，不需下載商店
-- `tests/regression.mjs`：完整回歸測試，從開店、下單到後台；網址加 `?shop=` 可測別間店
+- `tests/regression.mjs`：完整回歸測試，從開店、下單到後台；網址加 `?shop=` 可測別間店；加 `EARLY=1` 改測夠力桌機先開店
 - `tests/shipping.mjs`：本島、離島運費與免運門檻
 - `tests/fixtures/demo.json`：只在本機開得到的測試店（`?shop=demo`），驗證共用底包
 - `docs/TEST-LOG.md`：每次測試的成功與失敗紀錄

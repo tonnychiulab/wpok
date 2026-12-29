@@ -141,6 +141,7 @@ a{color:#8f2f21}
 <li>無法測試真實付款與通知</li>
 <li>首次約 22 MB 就能逛</li>
 <li>手機按下按鈕才會下載</li>
+<li>夠力的電腦會先下載</li>
 </ul>
 <h2>為什麼選 RY Tools</h2>
 <ul class="short">
@@ -463,10 +464,15 @@ $('#back').addEventListener('click', () => { $('#stage').classList.remove('on');
 
 // 滑鼠移到按鈕上代表想逛，先開始準備；觸控裝置則等按下
 for (const b of document.querySelectorAll('.go')) b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !navigator.connection?.saveData) prepare(); });
-// 頁面一開就準備：只限確定是 Wi-Fi 或有線網路的桌機。?prestart=1 供測試
+// 頁面一開就準備：只限夠力的桌機（有滑鼠、4 核、8 GB 以上），沒開省流量、網路不慢。
+// 桌機 Chrome 不說是不是 Wi-Fi，所以改看電腦夠不夠力；Safari、Firefox 不給記憶體大小，照舊等滑鼠移到按鈕。?prestart=1 供測試
 const net = navigator.connection;
-const desktop = matchMedia('(hover: hover) and (pointer: fine)').matches;
-if (new URLSearchParams(location.search).has('prestart') || (desktop && net && !net.saveData && ['wifi', 'ethernet'].includes(net.type))) prepare();
+const desktop = matchMedia('(hover: hover) and (pointer: fine)').matches && !navigator.userAgentData?.mobile;
+const strong = navigator.deviceMemory >= 8 && navigator.hardwareConcurrency >= 4;
+if (new URLSearchParams(location.search).has('prestart') || (desktop && strong && net && !net.saveData && net.type !== 'cellular' && net.effectiveType === '4g')) {
+  // 在背景分頁打開的，等看到了才開始
+  if (document.hidden) document.addEventListener('visibilitychange', () => prepare(), { once: true }); else prepare();
+}
 </script>
 </body>
 </html>

@@ -30,8 +30,8 @@ export const login = async () => {};`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const tests = {};
 
-async function open({ manifest, zip, sdk, shop, query = '', hang = false } = {}) {
-  const page = await (await browser.newContext()).newPage();
+async function open({ manifest, zip, sdk, shop, query = '', hang = false, mem = 4, cores = 8, save = false, hidden = false, phone = false } = {}) { // 預設是不夠力的電腦，按了才開店
+  const page = await (await browser.newContext(phone ? { hasTouch: true, isMobile: true } : {})).newPage();
   const count = { manifest: 0, zip: 0 }, zips = [];
   await page.route('**/*', async route => {
     const url = route.request().url();
@@ -44,6 +44,12 @@ async function open({ manifest, zip, sdk, shop, query = '', hang = false } = {})
     return route.fulfill({ status: 204, body: '' });
   });
   await page.addInitScript(hang => { window.fake = { goTos: [], frames: [], starts: 0, files: [], hang }; }, hang);
+  await page.addInitScript(o => {
+    const set = (on, k, v) => Object.defineProperty(on, k, { configurable: true, get: () => v });
+    set(navigator, 'deviceMemory', o.mem ?? undefined); set(navigator, 'hardwareConcurrency', o.cores);
+    set(navigator, 'connection', { saveData: o.save, effectiveType: '4g' });
+    if (o.hidden) set(document, 'hidden', true);
+  }, { mem, cores, save, hidden, phone });
   await page.clock.install();
   await page.goto(URL_ + query);
   const press = sel => page.evaluate(s => document.querySelector(s).click(), sel);
@@ -60,9 +66,30 @@ async function open({ manifest, zip, sdk, shop, query = '', hang = false } = {})
   };
 }
 async function shop(options) { const t = await open(options); await t.press('.go[data-view=shop]'); await t.ready(); return t; }
+const asked = async t => { for (let i = 0; i < 100 && !t.count.zip; i++) await t.page.waitForTimeout(50); await t.page.waitForTimeout(100); }; // 等到開始要商店包
+const failed = t => t.page.waitForFunction(() => /沒開成功/.test(document.querySelector('#msg').textContent), null, { timeout: 5000 }); // 等到結果出現，不固定等幾毫秒
 const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(`${what}：預期 ${JSON.stringify(want)}，實際 ${JSON.stringify(got)}`); };
 const match = (got, re, what) => { if (!re.test(got)) throw Error(`${what}：實際「${got}」`); };
 
+tests['夠力的桌機一進首頁就先開店，按下直接進店'] = async () => {
+  const t = await open({ mem: 8 });
+  await t.ready();
+  same([t.count.zip, await t.page.evaluate(() => document.querySelector('#stage').classList.contains('on'))], [1, false], '先開店但不打擾');
+  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(50);
+  same([t.count.zip, await t.page.evaluate(() => fake.starts), await t.msg()], [1, 1, ''], '按下直接進店，不重開');
+};
+tests['記憶體小、核心少、省流量、手機、不給記憶體大小，都不先下載'] = async () => {
+  for (const o of [{ mem: 4 }, { mem: 8, cores: 2 }, { mem: 8, save: true }, { mem: 8, phone: true }, { mem: null }]) {
+    const t = await open(o); await t.page.waitForTimeout(300);
+    same(t.count.zip, 0, JSON.stringify(o));
+  }
+};
+tests['在背景分頁打開，看到了才先開店'] = async () => {
+  const t = await open({ mem: 8, hidden: true }); await t.page.waitForTimeout(300);
+  same(t.count.zip, 0, '還沒看到');
+  await t.page.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+  await t.ready(); same(t.count.zip, 1, '看到了');
+};
 tests['切頁途中改選別頁，以最後一次為準'] = async () => {
   const t = await shop();
   await t.bar('orders'); await t.load(ORDERS);
@@ -110,7 +137,7 @@ tests['失敗的舊啟動恢復後，不會碰重試的新畫面'] = async () =>
   let release;
   const sdk = new Promise(r => { release = r; });
   const t = await open({ sdk, manifest: (r, n) => n === 1 && r.fulfill({ status: 500, body: '' }) });
-  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(400);
+  await t.press('.go[data-view=shop]'); await failed(t);
   match(await t.msg(), /沒開成功/, '第一次');
   await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(200);
   release(); await t.ready(); await t.page.waitForTimeout(300);
@@ -154,7 +181,7 @@ tests['到達後不再重試'] = async () => {
 };
 tests['清單失敗時立刻報錯，再按可重開'] = async () => {
   const t = await open({ hang: true, manifest: (r, n) => n === 1 && r.fulfill({ status: 500, body: '' }) });
-  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(500);
+  await t.press('.go[data-view=shop]'); await failed(t);
   match(await t.msg(), /沒開成功/, '引擎未完成也要報錯');
   await t.page.evaluate(() => { fake.hang = false; });
   await t.press('.go[data-view=shop]'); await t.ready();
@@ -162,27 +189,27 @@ tests['清單失敗時立刻報錯，再按可重開'] = async () => {
 };
 tests['商店包剛換版（404）會重拿清單'] = async () => {
   const t = await open({ zip: (r, n) => n === 1 && r.fulfill({ status: 404, body: '' }) });
-  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(300); await t.skip(3000);
+  await t.press('.go[data-view=shop]'); await asked(t); await t.skip(3000);
   await t.ready();
   same(t.count, { manifest: 2, zip: 2 }, '請求次數');
 };
 tests['商店包一直 404 會停手'] = async () => {
   const t = await open({ zip: r => r.fulfill({ status: 404, body: '' }) });
   await t.press('.go[data-view=shop]');
-  for (let i = 0; i < 4; i++) { await t.page.waitForTimeout(200); await t.skip(3000); }
+  for (let i = 0; i < 30 && !/沒開成功/.test(await t.msg()); i++) { await t.page.waitForTimeout(100); await t.skip(1000); }
   match(await t.msg(), /沒開成功/, '訊息');
   same(t.count.zip, 3, '下載次數');
 };
 tests['下載停住 30 秒會報錯，再按可重開'] = async () => {
   const t = await open({ zip: (r, n) => n === 1 });
-  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(300);
+  await t.press('.go[data-view=shop]'); await asked(t);
   await t.skip(20000); match(await t.msg(), /下載|準備/, '20 秒還在等');
   await t.skip(12000); match(await t.msg(), /沒開成功/, '32 秒');
   await t.press('.go[data-view=shop]'); await t.ready();
 };
 tests['引擎卡住 5 分鐘會報錯，再按可重開'] = async () => {
   const t = await open({ hang: true });
-  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(300);
+  await t.press('.go[data-view=shop]'); await engineOnly(t); // 先等商店包載完，不然快轉會變成下載停住
   await t.skip(240000); match(await t.msg(), /WordPress|準備/, '4 分鐘還在等');
   await t.skip(61000); match(await t.msg(), /沒開成功/, '5 分鐘後');
   await t.page.evaluate(() => { fake.hang = false; });
@@ -210,7 +237,7 @@ tests['出現重開後店自己開了，照常進店'] = async () => {
 };
 tests['開店失敗也有重開按鈕，看後台的人重開後到後台'] = async () => {
   const t = await open({ manifest: (r, n) => n === 1 && r.fulfill({ status: 500, body: '' }) });
-  await t.press('.go[data-view=orders]'); await t.page.waitForTimeout(400);
+  await t.press('.go[data-view=orders]'); await failed(t);
   match(await t.msg(), /沒開成功/, '訊息'); same(await again(t), true, '按鈕');
   await t.page.locator('#again').click(); await t.ready(); await t.page.waitForTimeout(50);
   same([await t.goTos(), await again(t)], [[ORDERS], false], '重開後');
@@ -246,10 +273,10 @@ tests['沒有這間店或名稱怪異，就開台南店'] = async () => {
 tests['別間店資料或上架失敗會報錯，不會偷開台南店'] = async () => {
   let down = true;
   const t = await open({ query: '?shop=demo', shop: r => down ? r.fulfill({ status: 500, body: '' }) : r.fulfill({ json: DEMO }) });
-  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(400);
+  await t.press('.go[data-view=shop]'); await failed(t);
   match(await t.msg(), /沒開成功/, '資料失敗'); same(t.count.zip, 0, '不下載');
   down = false; await t.page.evaluate(() => { fake.stock = 'Fatal'; });
-  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(400);
+  await t.press('.go[data-view=shop]'); await failed(t);
   match(await t.msg(), /沒開成功/, '上架失敗');
   await t.page.evaluate(() => { fake.stock = 'stocked:1'; });
   await t.press('.go[data-view=shop]'); await t.ready();
@@ -294,7 +321,7 @@ tests['型錄：留在型錄時，工具列與回說明都還能用'] = async ()
 tests['型錄：開店失敗時看得到錯誤，可重按'] = async () => {
   const t = await open({ shop: r => r.fulfill({ json: DEMO }), manifest: (r, n) => n === 1 && r.fulfill({ status: 500, body: '' }) });
   await t.page.waitForTimeout(100);
-  await t.press('.go[data-view=shop]'); await t.page.waitForTimeout(400);
+  await t.press('.go[data-view=shop]'); await failed(t);
   same(await seen(t), [true, false, true], '型錄還在'); match(await t.msg(), /沒開成功/, '訊息');
   await t.press('#bar [data-view=shop]'); await t.ready();
   same(await seen(t), [false, false, false], '重開後進店');
@@ -318,6 +345,6 @@ const results = await Promise.all(Object.entries(tests).map(async ([name, run]) 
 }));
 await browser.close();
 console.log(results.join('\n'));
-const failed = results.filter(r => r.startsWith('失敗')).length;
-console.log(`${results.length - failed}/${results.length} 通過`);
-process.exit(failed ? 1 : 0);
+const lost = results.filter(r => r.startsWith('失敗')).length;
+console.log(`${results.length - lost}/${results.length} 通過`);
+process.exit(lost ? 1 : 0);

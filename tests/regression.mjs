@@ -12,11 +12,13 @@ const GOODS = Object.values(SHOP.catalog).flat(), COUNT = GOODS.length;
 const money = s => Number(String(s).replace(/[^\d.]/g, '')); // NT$1,000 → 1000
 const KNOWN = /ViewTransition|Transition was (aborted|skipped)/; // 佈景主題換頁動畫被中斷，不影響功能
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
+const EARLY = Boolean(process.env.EARLY); // EARLY=1 當成夠力的桌機：先開店，看 10 秒說明再按；平常當成不夠力的，從按下開始計時
 const times = [];
 let failed = 0, done = 0;
 
 for (let n = 1; n <= rounds; n++) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addInitScript(mem => Object.defineProperty(navigator, 'deviceMemory', { get: () => mem }), EARLY ? 8 : 4);
   const page = await context.newPage();
   const bad = [], errors = [], logs = [];
   page.on('console', m => { if (m.type() === 'error') logs.push(m.text().slice(0, 300)); });
@@ -41,7 +43,8 @@ for (let n = 1; n <= rounds; n++) {
     ok('標題', (await page.title()) === '阿伯源味｜WP OK 立即開店');
     ok('首頁標題與店名', await page.waitForFunction(([h, b]) => document.querySelector('h1').textContent === h && document.querySelector('#bar b').textContent === b, [SHOP.headline, SHOP.bar], { timeout: 15000 }).then(() => true, () => false));
     ok('首頁插畫', await page.waitForFunction(count => { const i = [...document.querySelectorAll('#art img')]; return i.length === count && i.every(x => x.naturalWidth === 600); }, COUNT, { timeout: 15000 }).then(() => true, () => false));
-    ok('未按下前不下載', zips === 0, String(zips));
+    if (EARLY) await page.waitForTimeout(10000);
+    ok(EARLY ? '先開店' : '未按下前不下載', zips === (EARLY ? 1 : 0), String(zips));
 
     const t = Date.now();
     await page.locator('.go').first().evaluate(b => b.click());
